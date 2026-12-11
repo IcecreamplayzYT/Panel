@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import TitledGreyBox from '@/components/elements/TitledGreyBox';
-import tw from 'twin.macro';
+import { useTranslation } from 'react-i18next';
 import VariableBox from '@/components/server/startup/VariableBox';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
 import getServerStartup from '@/api/swr/getServerStartup';
@@ -9,14 +8,14 @@ import { ServerError } from '@/components/elements/ScreenBlock';
 import { httpErrorToHuman } from '@/api/http';
 import { ServerContext } from '@/state/server';
 import { useDeepCompareEffect } from '@/plugins/useDeepCompareEffect';
-import Select from '@/components/elements/Select';
 import isEqual from 'react-fast-compare';
-import Input from '@/components/elements/Input';
 import setSelectedDockerImage from '@/api/server/setSelectedDockerImage';
 import InputSpinner from '@/components/elements/InputSpinner';
 import useFlash from '@/plugins/useFlash';
+import { AdminInput, AdminPanel, AdminSelect } from '@/components/admin/AdminElements';
 
 const StartupContainer = () => {
+    const { t } = useTranslation('ui');
     const [loading, setLoading] = useState(false);
     const { clearFlashes, clearAndAddHttpError } = useFlash();
 
@@ -43,9 +42,6 @@ const StartupContainer = () => {
             .includes(variables.dockerImage.toLowerCase());
 
     useEffect(() => {
-        // Since we're passing in initial data this will not trigger on mount automatically. We
-        // want to always fetch fresh information from the API however when we're loading the startup
-        // information.
         mutate();
     }, []);
 
@@ -60,11 +56,10 @@ const StartupContainer = () => {
     }, [data]);
 
     const updateSelectedDockerImage = useCallback(
-        (v: React.ChangeEvent<HTMLSelectElement>) => {
+        (image: string) => {
             setLoading(true);
             clearFlashes('startup:image');
 
-            const image = v.currentTarget.value;
             setSelectedDockerImage(uuid, image)
                 .then(() => setServerFromState((s) => ({ ...s, dockerImage: image })))
                 .catch((error) => {
@@ -83,53 +78,83 @@ const StartupContainer = () => {
             <ServerError title={'Oops!'} message={httpErrorToHuman(error)} onRetry={() => mutate()} />
         )
     ) : (
-        <ServerContentBlock title={'Startup Settings'} showFlashKey={'startup:image'}>
-            <div css={tw`md:flex`}>
-                <TitledGreyBox title={'Startup Command'} css={tw`flex-1`}>
-                    <div css={tw`px-1 py-2`}>
-                        <p css={tw`font-mono bg-neutral-900 rounded py-2 px-4`}>{data.invocation}</p>
+        <ServerContentBlock title={t('server.startup.title', 'Startup')} showFlashKey={'startup:image'}>
+            <div className={'border-b border-[#1f1f1f] pb-5 mb-6'}>
+                <h1 className={'text-2xl font-semibold tracking-tight text-[#ededed]'}>
+                    {t('server.startup.title', 'Startup')}
+                </h1>
+                <p className={'mt-1 text-sm text-[#888888]'}>
+                    {t('server.startup.subtitle', 'Inspect startup command, Docker image, and environment variables.')}
+                </p>
+            </div>
+
+            <div className={'grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8'}>
+                <AdminPanel title={t('server.startup.startup_command', 'Startup Command')} className={'lg:col-span-2'}>
+                    <div
+                        dir={'ltr'}
+                        className={
+                            'rounded-lg bg-white/[0.04] border border-white/10 px-4 py-3 font-mono text-sm text-[#ededed] break-all'
+                        }
+                    >
+                        {data.invocation}
                     </div>
-                </TitledGreyBox>
-                <TitledGreyBox title={'Docker Image'} css={tw`flex-1 lg:flex-none lg:w-1/3 mt-8 md:mt-0 md:ml-10`}>
+                </AdminPanel>
+
+                <AdminPanel title={t('server.startup.docker_image', 'Docker Image')}>
                     {Object.keys(data.dockerImages).length > 1 && !isCustomImage ? (
-                        <>
+                        <div className={'space-y-2.5'}>
                             <InputSpinner visible={loading}>
-                                <Select
+                                <AdminSelect
                                     disabled={Object.keys(data.dockerImages).length < 2}
-                                    onChange={updateSelectedDockerImage}
-                                    defaultValue={variables.dockerImage}
+                                    value={variables.dockerImage}
+                                    onValueChange={updateSelectedDockerImage}
                                 >
                                     {Object.keys(data.dockerImages).map((key) => (
                                         <option key={data.dockerImages[key]} value={data.dockerImages[key]}>
                                             {key}
                                         </option>
                                     ))}
-                                </Select>
+                                </AdminSelect>
                             </InputSpinner>
-                            <p css={tw`text-xs text-neutral-300 mt-2`}>
-                                This is an advanced feature allowing you to select a Docker image to use when running
-                                this server instance.
-                            </p>
-                        </>
+                        </div>
                     ) : (
-                        <>
-                            <Input disabled readOnly value={variables.dockerImage} />
+                        <div className={'space-y-2.5'}>
+                            <AdminInput
+                                dir={'ltr'}
+                                disabled
+                                readOnly
+                                value={variables.dockerImage}
+                                className={'font-mono'}
+                            />
                             {isCustomImage && (
-                                <p css={tw`text-xs text-neutral-300 mt-2`}>
-                                    This {"server's"} Docker image has been manually set by an administrator and cannot
-                                    be changed through this UI.
+                                <p className={'text-sm text-[#888888]'}>
+                                    This server&apos;s Docker image was set by an administrator and cannot be changed
+                                    here.
                                 </p>
                             )}
-                        </>
+                        </div>
                     )}
-                </TitledGreyBox>
+                </AdminPanel>
             </div>
-            <h3 css={tw`mt-8 mb-2 text-2xl`}>Variables</h3>
-            <div css={tw`grid gap-8 md:grid-cols-2`}>
-                {data.variables.map((variable) => (
-                    <VariableBox key={variable.envVariable} variable={variable} />
-                ))}
+
+            <div className={'mb-4'}>
+                <h2 className={'text-base font-medium text-[#ededed]'}>{t('server.startup.variables', 'Variables')}</h2>
             </div>
+            {data.variables.length === 0 ? (
+                <div
+                    className={
+                        'bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl py-10 px-5 text-center text-sm text-[#888888]'
+                    }
+                >
+                    {t('server.startup.no_variables', 'This server has no configurable environment variables.')}
+                </div>
+            ) : (
+                <div className={'grid gap-6 md:grid-cols-2'}>
+                    {data.variables.map((variable) => (
+                        <VariableBox key={variable.envVariable} variable={variable} />
+                    ))}
+                </div>
+            )}
         </ServerContentBlock>
     );
 };

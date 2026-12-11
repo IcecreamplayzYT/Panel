@@ -8,12 +8,13 @@ import Spinner from '@/components/elements/Spinner';
 import CreateDatabaseButton from '@/components/server/databases/CreateDatabaseButton';
 import Can from '@/components/elements/Can';
 import useFlash from '@/plugins/useFlash';
-import tw from 'twin.macro';
-import Fade from '@/components/elements/Fade';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
 import { useDeepMemoize } from '@/plugins/useDeepMemoize';
+import { AdminPanel } from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 export default () => {
+    const { t } = useTranslation('ui');
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const databaseLimit = ServerContext.useStoreState((state) => state.server.data!.featureLimits.databases);
 
@@ -28,7 +29,7 @@ export default () => {
         clearFlashes('databases');
 
         getServerDatabases(uuid)
-            .then((databases) => setDatabases(databases))
+            .then((dbs) => setDatabases(dbs))
             .catch((error) => {
                 console.error(error);
                 addError({ key: 'databases', message: httpErrorToHuman(error) });
@@ -37,43 +38,72 @@ export default () => {
     }, []);
 
     return (
-        <ServerContentBlock title={'Databases'}>
-            <FlashMessageRender byKey={'databases'} css={tw`mb-4`} />
+        <ServerContentBlock title={t('server.databases.title', 'Databases')}>
+            <FlashMessageRender byKey={'databases'} className={'mb-4'} />
+
+            <header
+                className={
+                    'border-b border-[#1f1f1f] pb-5 mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'
+                }
+            >
+                <div className={'min-w-0'}>
+                    <h1 className={'text-2xl font-semibold tracking-tight text-[#ededed]'}>
+                        {t('server.databases.title', 'Databases')}
+                    </h1>
+                    <p className={'mt-1 text-sm text-[#888888] tabular-nums'}>
+                        {databaseLimit > 0
+                            ? t('server.databases.limit_notice', {
+                                  used: databases.length,
+                                  limit: databaseLimit,
+                                  defaultValue: `${databases.length} of ${databaseLimit} databases allocated.`,
+                              })
+                            : t('server.databases.no_databases', 'No databases have been created for this server.')}
+                    </p>
+                </div>
+                <Can action={'database.create'}>
+                    {databaseLimit > 0 && databaseLimit !== databases.length && <CreateDatabaseButton />}
+                </Can>
+            </header>
+
             {!databases.length && loading ? (
                 <Spinner size={'large'} centered />
             ) : (
-                <Fade timeout={150}>
-                    <>
-                        {databases.length > 0 ? (
-                            databases.map((database, index) => (
-                                <DatabaseRow
-                                    key={database.id}
-                                    database={database}
-                                    className={index > 0 ? 'mt-1' : undefined}
-                                />
-                            ))
-                        ) : (
-                            <p css={tw`text-center text-sm text-neutral-300`}>
-                                {databaseLimit > 0
-                                    ? 'It looks like you have no databases.'
-                                    : 'Databases cannot be created for this server.'}
-                            </p>
-                        )}
-                        <Can action={'database.create'}>
-                            <div css={tw`mt-6 flex items-center justify-end`}>
-                                {databaseLimit > 0 && databases.length > 0 && (
-                                    <p css={tw`text-sm text-neutral-300 mb-4 sm:mr-6 sm:mb-0`}>
-                                        {databases.length} of {databaseLimit} databases have been allocated to this
-                                        server.
-                                    </p>
-                                )}
-                                {databaseLimit > 0 && databaseLimit !== databases.length && (
-                                    <CreateDatabaseButton css={tw`flex justify-end mt-6`} />
-                                )}
-                            </div>
-                        </Can>
-                    </>
-                </Fade>
+                <AdminPanel noPadding>
+                    {databases.length === 0 ? (
+                        <div className={'p-8 text-sm text-[#888888] text-center'}>
+                            {t('server.databases.no_databases', 'No databases have been created for this server.')}
+                        </div>
+                    ) : (
+                        <div className={'overflow-x-auto'}>
+                            <table className={'w-full text-start border-collapse'}>
+                                <thead>
+                                    <tr className={'border-b border-[#1f1f1f] text-sm text-[#888888]'}>
+                                        <th className={'py-3 px-5 font-medium'}>
+                                            {t('server.databases.database_name', 'Database Name')}
+                                        </th>
+                                        <th className={'py-3 px-5 font-medium hidden md:table-cell'}>
+                                            {t('server.databases.host', 'Endpoint')}
+                                        </th>
+                                        <th className={'py-3 px-5 font-medium hidden md:table-cell'}>
+                                            {t('server.databases.connections_from', 'Connections From')}
+                                        </th>
+                                        <th className={'py-3 px-5 font-medium hidden sm:table-cell'}>
+                                            {t('server.databases.username', 'Username')}
+                                        </th>
+                                        <th className={'py-3 px-5 font-medium text-end'}>
+                                            {t('common.actions', 'Actions')}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className={'divide-y divide-[#1f1f1f] text-sm'}>
+                                    {databases.map((database) => (
+                                        <DatabaseRow key={database.id} database={database} />
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </AdminPanel>
             )}
         </ServerContentBlock>
     );

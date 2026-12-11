@@ -1,28 +1,15 @@
 .manager_actions {
-    @apply grid grid-cols-2 sm:grid-cols-3 w-full gap-4 mb-4;
-
-    & button {
-        @apply w-full first:col-span-2 sm:first:col-span-1;
-    }
-
-    @screen md {
-        @apply flex flex-1 justify-end mb-0;
-
-        & button {
-            @apply w-auto;
-        }
-    }
+    @apply flex flex-wrap items-center gap-2;
 }
 
 .file_row {
-    @apply flex items-center cursor-pointer bg-neutral-700 rounded-sm mb-px text-sm no-underline;
-    @apply hover:text-neutral-100 hover:bg-neutral-600;
+    @apply flex items-center text-sm text-[#ededed] hover:bg-[#0f0f0f] transition-colors;
 
     & > .details {
-        @apply flex flex-1 items-center text-neutral-300 no-underline px-4 py-2 overflow-hidden truncate;
+        @apply flex flex-1 items-center text-[#ededed] no-underline px-3 py-3 overflow-hidden truncate min-w-0;
 
         &:not(a) {
-            @apply cursor-default;
+            @apply cursor-default text-[#888888];
         }
     }
 }

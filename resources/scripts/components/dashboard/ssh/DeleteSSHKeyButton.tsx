@@ -1,19 +1,19 @@
-import tw from 'twin.macro';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTrashAlt } from '@fortawesome/free-solid-svg-icons';
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { TrashIcon } from '@heroicons/react/outline';
 import { useFlashKey } from '@/plugins/useFlash';
 import { deleteSSHKey, useSSHKeys } from '@/api/account/ssh-keys';
-import { Dialog } from '@/components/elements/dialog';
-import Code from '@/components/elements/Code';
+import { AdminButton, AdminConfirmModal } from '@/components/admin/AdminElements';
 
 export default ({ name, fingerprint }: { name: string; fingerprint: string }) => {
+    const { t } = useTranslation('ui');
     const { clearAndAddHttpError } = useFlashKey('account');
     const [visible, setVisible] = useState(false);
     const { mutate } = useSSHKeys();
 
     const onClick = () => {
         clearAndAddHttpError();
+        setVisible(false);
 
         Promise.all([
             mutate((data) => data?.filter((value) => value.fingerprint !== fingerprint), false),
@@ -26,21 +26,23 @@ export default ({ name, fingerprint }: { name: string; fingerprint: string }) =>
 
     return (
         <>
-            <Dialog.Confirm
+            <AdminConfirmModal
                 open={visible}
-                title={'Delete SSH Key'}
-                confirm={'Delete Key'}
-                onConfirmed={onClick}
+                title={t('account.remove_ssh_key')}
+                description={`${t('common.confirm_action')} (${name})`}
+                confirmLabel={t('common.delete')}
+                onConfirm={onClick}
                 onClose={() => setVisible(false)}
+            />
+            <AdminButton
+                variant={'danger'}
+                size={'sm'}
+                aria-label={`${t('common.delete')} ${name}`}
+                onClick={() => setVisible(true)}
             >
-                Removing the <Code>{name}</Code> SSH key will invalidate its usage across the Panel.
-            </Dialog.Confirm>
-            <button css={tw`ml-4 p-2 text-sm`} onClick={() => setVisible(true)}>
-                <FontAwesomeIcon
-                    icon={faTrashAlt}
-                    css={tw`text-neutral-400 hover:text-red-400 transition-colors duration-150`}
-                />
-            </button>
+                <TrashIcon className={'w-4 h-4'} />
+                <span className={'hidden sm:inline'}>{t('common.delete')}</span>
+            </AdminButton>
         </>
     );
 };

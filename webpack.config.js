@@ -2,6 +2,7 @@ const path = require('node:path');
 const webpack = require('webpack');
 const { WebpackAssetsManifest } = require('webpack-assets-manifest');
 const TerserPlugin = require('terser-webpack-plugin');
+const MonacoWebpackPlugin = require('monaco-editor-webpack-plugin');
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -66,7 +67,7 @@ module.exports = {
                 },
             },
             {
-                test: /\.(woff|woff2)$/i,
+                test: /\.(woff|woff2|ttf)$/i,
                 type: 'asset/resource',
             },
             {
@@ -111,6 +112,38 @@ module.exports = {
             publicPath: true,
             integrity: true,
             integrityHashes: ['sha384'],
+        }),
+        new MonacoWebpackPlugin({
+            languages: [
+                'c',
+                'cpp',
+                'csharp',
+                'css',
+                'dockerfile',
+                'go',
+                'html',
+                'ini',
+                'java',
+                'javascript',
+                'json',
+                'lua',
+                'markdown',
+                'mysql',
+                'pgsql',
+                'php',
+                'plaintext',
+                'python',
+                'ruby',
+                'rust',
+                'scss',
+                'shell',
+                'sql',
+                'swift',
+                'typescript',
+                'xml',
+                'yaml',
+            ],
+            filename: isProduction ? 'monaco-[name].[contenthash:8].worker.js' : 'monaco-[name].worker.js',
         }),
     ],
     optimization: {

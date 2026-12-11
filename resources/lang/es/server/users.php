@@ -1,0 +1,33 @@
+<?php
+
+return [
+    'permissions' => [
+        'websocket_*' => 'Permite acceder al websocket de este servidor.',
+        'control_console' => 'Permite enviar comandos a la consola del servidor.',
+        'control_start' => 'Permite iniciar la instancia del servidor.',
+        'control_stop' => 'Permite detener la instancia del servidor.',
+        'control_restart' => 'Permite reiniciar la instancia del servidor.',
+        'control_kill' => 'Permite forzar la detención del servidor.',
+        'user_create' => 'Permite crear nuevas cuentas de usuario en el servidor.',
+        'user_read' => 'Permite ver los usuarios asociados a este servidor.',
+        'user_update' => 'Permite modificar otros usuarios de este servidor.',
+        'user_delete' => 'Permite eliminar otros usuarios de este servidor.',
+        'file_create' => 'Permite crear nuevos archivos y directorios.',
+        'file_read' => 'Permite ver archivos y carpetas del servidor y su contenido.',
+        'file_update' => 'Permite actualizar archivos y carpetas del servidor.',
+        'file_delete' => 'Permite eliminar archivos y directorios.',
+        'file_archive' => 'Permite comprimir y descomprimir archivos.',
+        'file_sftp' => 'Permite realizar acciones de archivos mediante un cliente SFTP.',
+        'allocation_read' => 'Permite ver las asignaciones de red del servidor.',
+        'allocation_update' => 'Permite modificar las asignaciones de red del servidor.',
+        'database_create' => 'Permite crear nuevas bases de datos para el servidor.',
+        'database_read' => 'Permite ver las bases de datos del servidor.',
+        'database_update' => 'Permite modificar bases de datos del servidor.',
+        'database_delete' => 'Permite eliminar bases de datos del servidor.',
+        'database_view_password' => 'Permite ver la contraseña de las bases de datos.',
+        'schedule_create' => 'Permite crear nuevos horarios en el servidor.',
+        'schedule_read' => 'Permite ver los horarios del servidor.',
+        'schedule_update' => 'Permite modificar horarios existentes.',
+        'schedule_delete' => 'Permite eliminar horarios del servidor.',
+    ],
+];

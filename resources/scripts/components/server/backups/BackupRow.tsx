@@ -1,17 +1,15 @@
 import React from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArchive, faEllipsisH, faLock } from '@fortawesome/free-solid-svg-icons';
+import { useTranslation } from 'react-i18next';
 import { format, formatDistanceToNow } from 'date-fns';
 import Spinner from '@/components/elements/Spinner';
 import { bytesToString } from '@/lib/formatters';
 import Can from '@/components/elements/Can';
 import useWebsocketEvent from '@/plugins/useWebsocketEvent';
 import BackupContextMenu from '@/components/server/backups/BackupContextMenu';
-import tw from 'twin.macro';
-import GreyRowBox from '@/components/elements/GreyRowBox';
 import getServerBackups from '@/api/swr/getServerBackups';
 import { ServerBackup } from '@/api/server/types';
 import { SocketEvent } from '@/components/server/events';
+import classNames from 'classnames';
 
 interface Props {
     backup: ServerBackup;
@@ -19,6 +17,7 @@ interface Props {
 }
 
 export default ({ backup, className }: Props) => {
+    const { t } = useTranslation('ui');
     const { mutate } = getServerBackups();
 
     useWebsocketEvent(`${SocketEvent.BACKUP_COMPLETED}:${backup.uuid}` as SocketEvent, (data) => {
@@ -47,56 +46,78 @@ export default ({ backup, className }: Props) => {
         }
     });
 
+    const isPending = backup.completedAt === null;
+    const isFailed = !isPending && !backup.isSuccessful;
+
     return (
-        <GreyRowBox css={tw`flex-wrap md:flex-nowrap items-center`} className={className}>
-            <div css={tw`flex items-center truncate w-full md:flex-1`}>
-                <div css={tw`mr-4`}>
-                    {backup.completedAt !== null ? (
-                        backup.isLocked ? (
-                            <FontAwesomeIcon icon={faLock} css={tw`text-yellow-500`} />
-                        ) : (
-                            <FontAwesomeIcon icon={faArchive} css={tw`text-neutral-300`} />
-                        )
-                    ) : (
+        <div
+            className={classNames(
+                'px-5 py-4 flex flex-wrap md:flex-nowrap items-center justify-between gap-4 hover:bg-[#111111] transition-colors',
+                className
+            )}
+        >
+            <div className={'flex items-center gap-3.5 min-w-0 flex-1'}>
+                <div className={'shrink-0 flex items-center justify-center w-5'}>
+                    {isPending ? (
                         <Spinner size={'small'} />
+                    ) : (
+                        <span
+                            className={classNames(
+                                'w-2 h-2 rounded-full',
+                                isFailed ? 'bg-[#ff6166]' : backup.isLocked ? 'bg-[#f5a623]' : 'bg-[#22c55e]'
+                            )}
+                        />
                     )}
                 </div>
-                <div css={tw`flex flex-col truncate`}>
-                    <div css={tw`flex items-center text-sm mb-1`}>
-                        {backup.completedAt !== null && !backup.isSuccessful && (
-                            <span
-                                css={tw`bg-red-500 py-px px-2 rounded-full text-white text-xs uppercase border border-red-600 mr-2`}
-                            >
-                                Failed
+                <div className={'min-w-0 flex-1'}>
+                    <div className={'flex items-center gap-3 min-w-0'}>
+                        <p className={'text-sm font-medium text-[#ededed] truncate'}>{backup.name}</p>
+                        {isFailed && (
+                            <span className={'text-sm text-[#ff6166] shrink-0'}>
+                                {t('server.backups.backup_failed', 'Failed')}
                             </span>
                         )}
-                        <p css={tw`break-words truncate`}>{backup.name}</p>
-                        {backup.completedAt !== null && backup.isSuccessful && (
-                            <span css={tw`ml-3 text-neutral-300 text-xs font-extralight hidden sm:inline`}>
+                        {!isPending && backup.isLocked && (
+                            <span className={'text-sm text-[#f5a623] shrink-0'}>
+                                {t('server.backups.locked', 'Locked')}
+                            </span>
+                        )}
+                        {!isPending && backup.isSuccessful && (
+                            <span
+                                dir={'ltr'}
+                                className={'text-sm text-[#888888] tabular-nums shrink-0 hidden sm:inline'}
+                            >
                                 {bytesToString(backup.bytes)}
                             </span>
                         )}
                     </div>
-                    <p css={tw`mt-1 md:mt-0 text-xs text-neutral-400 font-mono truncate`}>{backup.checksum}</p>
-                </div>
-            </div>
-            <div css={tw`flex-1 md:flex-none md:w-48 mt-4 md:mt-0 md:ml-8 md:text-center`}>
-                <p title={format(backup.createdAt, 'ddd, MMMM do, yyyy HH:mm:ss')} css={tw`text-sm`}>
-                    {formatDistanceToNow(backup.createdAt, { includeSeconds: true, addSuffix: true })}
-                </p>
-                <p css={tw`text-2xs text-neutral-500 uppercase mt-1`}>Created</p>
-            </div>
-            <Can action={['backup.download', 'backup.restore', 'backup.delete']} matchAny>
-                <div css={tw`mt-4 md:mt-0 ml-6`} style={{ marginRight: '-0.5rem' }}>
-                    {!backup.completedAt ? (
-                        <div css={tw`p-2 invisible`}>
-                            <FontAwesomeIcon icon={faEllipsisH} />
-                        </div>
-                    ) : (
-                        <BackupContextMenu backup={backup} />
+                    {backup.checksum && (
+                        <p className={'mt-0.5 text-sm text-[#666666] font-mono text-start'}>
+                            <span dir={'ltr'} className={'inline-block max-w-full truncate'}>
+                                {backup.checksum}
+                            </span>
+                        </p>
                     )}
                 </div>
-            </Can>
-        </GreyRowBox>
+            </div>
+
+            <div className={'flex items-center gap-6 shrink-0'}>
+                <div className={'text-end'}>
+                    <p
+                        title={format(backup.createdAt, 'ddd, MMMM do, yyyy HH:mm:ss')}
+                        className={'text-sm text-[#ededed] tabular-nums'}
+                    >
+                        {formatDistanceToNow(backup.createdAt, { includeSeconds: true, addSuffix: true })}
+                    </p>
+                    <p className={'text-sm text-[#888888] mt-0.5'}>{t('common.created_at', 'Created')}</p>
+                </div>
+
+                <Can action={['backup.download', 'backup.restore', 'backup.delete']} matchAny>
+                    <div className={'shrink-0'}>
+                        {isPending ? <div className={'w-20'} /> : <BackupContextMenu backup={backup} />}
+                    </div>
+                </Can>
+            </div>
+        </div>
     );
 };

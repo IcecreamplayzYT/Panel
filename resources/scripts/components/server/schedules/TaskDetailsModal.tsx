@@ -1,197 +1,229 @@
-import React, { useContext, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Schedule, Task } from '@/api/server/schedules/getServerSchedules';
-import { Field as FormikField, Form, Formik, FormikHelpers, useField } from 'formik';
 import { ServerContext } from '@/state/server';
 import createOrUpdateScheduleTask from '@/api/server/schedules/createOrUpdateScheduleTask';
 import { httpErrorToHuman } from '@/api/http';
-import Field from '@/components/elements/Field';
-import FlashMessageRender from '@/components/FlashMessageRender';
-import { boolean, number, object, string } from 'yup';
-import useFlash from '@/plugins/useFlash';
-import FormikFieldWrapper from '@/components/elements/FormikFieldWrapper';
-import tw from 'twin.macro';
-import Label from '@/components/elements/Label';
-import { Textarea } from '@/components/elements/Input';
-import { Button } from '@/components/elements/button/index';
-import Select from '@/components/elements/Select';
-import ModalContext from '@/context/ModalContext';
-import asModal from '@/hoc/asModal';
-import FormikSwitch from '@/components/elements/FormikSwitch';
+import {
+    AdminAlert,
+    AdminButton,
+    AdminField,
+    AdminInput,
+    AdminModal,
+    AdminSelect,
+    AdminSwitch,
+    AdminTextarea,
+} from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
+    visible: boolean;
     schedule: Schedule;
-    // If a task is provided we can assume we're editing it. If not provided,
-    // we are creating a new one.
     task?: Task;
+    onModalDismissed: () => void;
 }
 
-interface Values {
-    action: string;
-    payload: string;
-    timeOffset: string;
-    continueOnFailure: boolean;
-}
-
-const schema = object().shape({
-    action: string().required().oneOf(['command', 'power', 'backup']),
-    payload: string().when('action', {
-        is: (v) => v !== 'backup',
-        then: string().required('A task payload must be provided.'),
-        otherwise: string(),
-    }),
-    continueOnFailure: boolean(),
-    timeOffset: number()
-        .typeError('The time offset must be a valid number between 0 and 900.')
-        .required('A time offset value must be provided.')
-        .min(0, 'The time offset must be at least 0 seconds.')
-        .max(900, 'The time offset must be less than 900 seconds.'),
-});
-
-const ActionListener = () => {
-    const [{ value }, { initialValue: initialAction }] = useField<string>('action');
-    const [, { initialValue: initialPayload }, { setValue, setTouched }] = useField<string>('payload');
-
-    useEffect(() => {
-        if (value !== initialAction) {
-            setValue(value === 'power' ? 'start' : '');
-            setTouched(false);
-        } else {
-            setValue(initialPayload || '');
-            setTouched(false);
-        }
-    }, [value]);
-
-    return null;
-};
-
-const TaskDetailsModal = ({ schedule, task }: Props) => {
-    const { dismiss } = useContext(ModalContext);
-    const { clearFlashes, addError } = useFlash();
-
+const TaskDetailsModal = ({ schedule, task, visible, onModalDismissed }: Props) => {
+    const { t } = useTranslation('ui');
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const appendSchedule = ServerContext.useStoreActions((actions) => actions.schedules.appendSchedule);
     const backupLimit = ServerContext.useStoreState((state) => state.server.data!.featureLimits.backups);
 
+    const [action, setAction] = useState<string>(task?.action || 'command');
+    const [payload, setPayload] = useState<string>(task?.payload || '');
+    const [timeOffset, setTimeOffset] = useState<string>(task?.timeOffset.toString() || '0');
+    const [continueOnFailure, setContinueOnFailure] = useState<boolean>(task?.continueOnFailure || false);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<{ payload?: string; timeOffset?: string }>({});
+
     useEffect(() => {
-        return () => {
-            clearFlashes('schedule:task');
-        };
-    }, []);
+        if (visible) {
+            setAction(task?.action || 'command');
+            setPayload(task?.payload || '');
+            setTimeOffset(task?.timeOffset.toString() || '0');
+            setContinueOnFailure(task?.continueOnFailure || false);
+            setError(null);
+            setFieldErrors({});
+        }
+    }, [visible, task]);
 
-    const submit = (values: Values, { setSubmitting }: FormikHelpers<Values>) => {
-        clearFlashes('schedule:task');
-        if (backupLimit === 0 && values.action === 'backup') {
-            setSubmitting(false);
-            addError({
-                message: "A backup task cannot be created when the server's backup limit is set to 0.",
-                key: 'schedule:task',
-            });
+    const handleActionChange = (nextAction: string) => {
+        setAction(nextAction);
+        if (nextAction === 'power') {
+            setPayload('start');
+        } else if (task && nextAction === task.action) {
+            setPayload(task.payload || '');
         } else {
-            createOrUpdateScheduleTask(uuid, schedule.id, task?.id, values)
-                .then((task) => {
-                    let tasks = schedule.tasks.map((t) => (t.id === task.id ? task : t));
-                    if (!schedule.tasks.find((t) => t.id === task.id)) {
-                        tasks = [...tasks, task];
-                    }
-
-                    appendSchedule({ ...schedule, tasks });
-                    dismiss();
-                })
-                .catch((error) => {
-                    console.error(error);
-                    setSubmitting(false);
-                    addError({ message: httpErrorToHuman(error), key: 'schedule:task' });
-                });
+            setPayload('');
         }
     };
 
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        const errs: { payload?: string; timeOffset?: string } = {};
+        const offsetNum = Number(timeOffset);
+
+        if (timeOffset.trim() === '' || Number.isNaN(offsetNum) || offsetNum < 0 || offsetNum > 900) {
+            errs.timeOffset = 'Time offset must be a number between 0 and 900 seconds.';
+        }
+        if (action !== 'backup' && !payload.trim()) {
+            errs.payload = 'A task payload must be provided.';
+        }
+
+        if (Object.keys(errs).length > 0) {
+            setFieldErrors(errs);
+            return;
+        }
+
+        if (backupLimit === 0 && action === 'backup') {
+            setError("A backup task cannot be created when the server's backup limit is set to 0.");
+            return;
+        }
+
+        setSubmitting(true);
+        setError(null);
+        setFieldErrors({});
+
+        createOrUpdateScheduleTask(uuid, schedule.id, task?.id, {
+            action,
+            payload,
+            timeOffset,
+            continueOnFailure,
+        })
+            .then((savedTask) => {
+                let tasks = schedule.tasks.map((t) => (t.id === savedTask.id ? savedTask : t));
+                if (!schedule.tasks.find((t) => t.id === savedTask.id)) {
+                    tasks = [...tasks, savedTask];
+                }
+                appendSchedule({ ...schedule, tasks });
+                onModalDismissed();
+            })
+            .catch((err) => {
+                console.error(err);
+                setError(httpErrorToHuman(err));
+            })
+            .finally(() => {
+                setSubmitting(false);
+            });
+    };
+
     return (
-        <Formik
-            onSubmit={submit}
-            validationSchema={schema}
-            initialValues={{
-                action: task?.action || 'command',
-                payload: task?.payload || '',
-                timeOffset: task?.timeOffset.toString() || '0',
-                continueOnFailure: task?.continueOnFailure || false,
-            }}
+        <AdminModal
+            open={visible}
+            onClose={() => !submitting && onModalDismissed()}
+            title={task ? t('common.edit', 'Edit') : t('server.schedules.add_task', 'New Task')}
+            size={'lg'}
+            footer={
+                <>
+                    <AdminButton variant={'secondary'} size={'sm'} disabled={submitting} onClick={onModalDismissed}>
+                        {t('common.cancel', 'Cancel')}
+                    </AdminButton>
+                    <AdminButton
+                        type={'submit'}
+                        form={'task-details-modal-form'}
+                        variant={'primary'}
+                        size={'sm'}
+                        loading={submitting}
+                    >
+                        {task ? t('common.save_changes', 'Save Changes') : t('common.create', 'Create')}
+                    </AdminButton>
+                </>
+            }
         >
-            {({ isSubmitting, values }) => (
-                <Form css={tw`m-0`}>
-                    <FlashMessageRender byKey={'schedule:task'} css={tw`mb-4`} />
-                    <h2 css={tw`text-2xl mb-6`}>{task ? 'Edit Task' : 'Create Task'}</h2>
-                    <div css={tw`flex`}>
-                        <div css={tw`mr-2 w-1/3`}>
-                            <Label>Action</Label>
-                            <ActionListener />
-                            <FormikFieldWrapper name={'action'}>
-                                <FormikField as={Select} name={'action'}>
-                                    <option value={'command'}>Send command</option>
-                                    <option value={'power'}>Send power action</option>
-                                    <option value={'backup'}>Create backup</option>
-                                </FormikField>
-                            </FormikFieldWrapper>
-                        </div>
-                        <div css={tw`flex-1 ml-6`}>
-                            <Field
-                                name={'timeOffset'}
-                                label={'Time offset (in seconds)'}
-                                description={
-                                    'The amount of time to wait after the previous task executes before running this one. If this is the first task on a schedule this will not be applied.'
-                                }
-                            />
-                        </div>
-                    </div>
-                    <div css={tw`mt-6`}>
-                        {values.action === 'command' ? (
-                            <div>
-                                <Label>Payload</Label>
-                                <FormikFieldWrapper name={'payload'}>
-                                    <FormikField as={Textarea} name={'payload'} rows={6} />
-                                </FormikFieldWrapper>
-                            </div>
-                        ) : values.action === 'power' ? (
-                            <div>
-                                <Label>Payload</Label>
-                                <FormikFieldWrapper name={'payload'}>
-                                    <FormikField as={Select} name={'payload'}>
-                                        <option value={'start'}>Start the server</option>
-                                        <option value={'restart'}>Restart the server</option>
-                                        <option value={'stop'}>Stop the server</option>
-                                        <option value={'kill'}>Terminate the server</option>
-                                    </FormikField>
-                                </FormikFieldWrapper>
-                            </div>
-                        ) : (
-                            <div>
-                                <Label>Ignored Files</Label>
-                                <FormikFieldWrapper
-                                    name={'payload'}
-                                    description={
-                                        'Optional. Include the files and folders to be excluded in this backup. By default, the contents of your .pteroignore file will be used. If you have reached your backup limit, the oldest backup will be rotated.'
-                                    }
-                                >
-                                    <FormikField as={Textarea} name={'payload'} rows={6} />
-                                </FormikFieldWrapper>
-                            </div>
-                        )}
-                    </div>
-                    <div css={tw`mt-6 bg-neutral-700 border border-neutral-800 shadow-inner p-4 rounded`}>
-                        <FormikSwitch
-                            name={'continueOnFailure'}
-                            description={'Future tasks will be run when this task fails.'}
-                            label={'Continue on Failure'}
+            <form id={'task-details-modal-form'} onSubmit={submit} className={'space-y-4'}>
+                {error && <AdminAlert type={'error'} message={error} onDismiss={() => setError(null)} />}
+
+                <div className={'grid grid-cols-1 sm:grid-cols-2 gap-4'}>
+                    <AdminField label={t('server.schedules.task_action', 'Action')} htmlFor={'task_action'}>
+                        <AdminSelect
+                            id={'task_action'}
+                            value={action}
+                            onChange={(e) => handleActionChange(e.target.value)}
+                        >
+                            <option value={'command'}>Send command</option>
+                            <option value={'power'}>Send power action</option>
+                            <option value={'backup'}>Create backup</option>
+                        </AdminSelect>
+                    </AdminField>
+
+                    <AdminField
+                        label={t('server.schedules.time_offset', 'Time Offset (seconds)')}
+                        htmlFor={'task_offset'}
+                        error={fieldErrors.timeOffset}
+                    >
+                        <AdminInput
+                            id={'task_offset'}
+                            dir={'ltr'}
+                            type={'number'}
+                            value={timeOffset}
+                            hasError={!!fieldErrors.timeOffset}
+                            onChange={(e) => setTimeOffset(e.target.value)}
+                            className={'tabular-nums'}
                         />
-                    </div>
-                    <div css={tw`flex justify-end mt-6`}>
-                        <Button type={'submit'} disabled={isSubmitting}>
-                            {task ? 'Save Changes' : 'Create Task'}
-                        </Button>
-                    </div>
-                </Form>
-            )}
-        </Formik>
+                    </AdminField>
+                </div>
+
+                {action === 'command' ? (
+                    <AdminField
+                        label={t('server.schedules.payload', 'Payload')}
+                        htmlFor={'task_payload'}
+                        error={fieldErrors.payload}
+                        required
+                    >
+                        <AdminTextarea
+                            id={'task_payload'}
+                            dir={'ltr'}
+                            rows={4}
+                            value={payload}
+                            hasError={!!fieldErrors.payload}
+                            onChange={(e) => setPayload(e.target.value)}
+                            className={'font-mono'}
+                            placeholder={'say Server restarting soon...'}
+                        />
+                    </AdminField>
+                ) : action === 'power' ? (
+                    <AdminField
+                        label={t('server.schedules.task_action', 'Action')}
+                        htmlFor={'task_power'}
+                        error={fieldErrors.payload}
+                    >
+                        <AdminSelect
+                            id={'task_power'}
+                            value={payload || 'start'}
+                            onChange={(e) => setPayload(e.target.value)}
+                        >
+                            <option value={'start'}>{t('server.console.start', 'Start')}</option>
+                            <option value={'restart'}>{t('server.console.restart', 'Restart')}</option>
+                            <option value={'stop'}>{t('server.console.stop', 'Stop')}</option>
+                            <option value={'kill'}>{t('server.console.kill', 'Kill')}</option>
+                        </AdminSelect>
+                    </AdminField>
+                ) : (
+                    <AdminField
+                        label={t('server.backups.ignored_files', 'Ignored Files & Directories')}
+                        htmlFor={'task_ignored'}
+                    >
+                        <AdminTextarea
+                            id={'task_ignored'}
+                            dir={'ltr'}
+                            rows={4}
+                            value={payload}
+                            onChange={(e) => setPayload(e.target.value)}
+                            className={'font-mono'}
+                        />
+                    </AdminField>
+                )}
+
+                <div className={'rounded-lg border border-white/10 bg-white/[0.03] p-4'}>
+                    <AdminSwitch
+                        checked={continueOnFailure}
+                        onChange={setContinueOnFailure}
+                        label={t('server.schedules.continue_on_failure', 'Continue on Failure')}
+                    />
+                </div>
+            </form>
+        </AdminModal>
     );
 };
 
-export default asModal<Props>()(TaskDetailsModal);
+export default TaskDetailsModal;

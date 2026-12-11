@@ -1,150 +1,208 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Schedule } from '@/api/server/schedules/getServerSchedules';
-import Field from '@/components/elements/Field';
-import { Form, Formik, FormikHelpers } from 'formik';
-import FormikSwitch from '@/components/elements/FormikSwitch';
 import createOrUpdateSchedule from '@/api/server/schedules/createOrUpdateSchedule';
 import { ServerContext } from '@/state/server';
 import { httpErrorToHuman } from '@/api/http';
-import FlashMessageRender from '@/components/FlashMessageRender';
-import useFlash from '@/plugins/useFlash';
-import tw from 'twin.macro';
-import { Button } from '@/components/elements/button/index';
-import ModalContext from '@/context/ModalContext';
-import asModal from '@/hoc/asModal';
-import Switch from '@/components/elements/Switch';
 import ScheduleCheatsheetCards from '@/components/server/schedules/ScheduleCheatsheetCards';
+import {
+    AdminAlert,
+    AdminButton,
+    AdminField,
+    AdminInput,
+    AdminModal,
+    AdminSwitch,
+} from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
+    visible: boolean;
     schedule?: Schedule;
+    onModalDismissed: () => void;
 }
 
-interface Values {
-    name: string;
-    dayOfWeek: string;
-    month: string;
-    dayOfMonth: string;
-    hour: string;
-    minute: string;
-    enabled: boolean;
-    onlyWhenOnline: boolean;
-}
-
-const EditScheduleModal = ({ schedule }: Props) => {
-    const { addError, clearFlashes } = useFlash();
-    const { dismiss } = useContext(ModalContext);
-
+const EditScheduleModal = ({ schedule, visible, onModalDismissed }: Props) => {
+    const { t } = useTranslation('ui');
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const appendSchedule = ServerContext.useStoreActions((actions) => actions.schedules.appendSchedule);
-    const [showCheatsheet, setShowCheetsheet] = useState(false);
+
+    const [name, setName] = useState(schedule?.name || '');
+    const [minute, setMinute] = useState(schedule?.cron.minute || '*/5');
+    const [hour, setHour] = useState(schedule?.cron.hour || '*');
+    const [dayOfMonth, setDayOfMonth] = useState(schedule?.cron.dayOfMonth || '*');
+    const [month, setMonth] = useState(schedule?.cron.month || '*');
+    const [dayOfWeek, setDayOfWeek] = useState(schedule?.cron.dayOfWeek || '*');
+    const [enabled, setEnabled] = useState(schedule?.isActive ?? true);
+    const [onlyWhenOnline, setOnlyWhenOnline] = useState(schedule?.onlyWhenOnline ?? true);
+    const [showCheatsheet, setShowCheatsheet] = useState(false);
+
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        return () => {
-            clearFlashes('schedule:edit');
-        };
-    }, []);
+        if (visible) {
+            setName(schedule?.name || '');
+            setMinute(schedule?.cron.minute || '*/5');
+            setHour(schedule?.cron.hour || '*');
+            setDayOfMonth(schedule?.cron.dayOfMonth || '*');
+            setMonth(schedule?.cron.month || '*');
+            setDayOfWeek(schedule?.cron.dayOfWeek || '*');
+            setEnabled(schedule?.isActive ?? true);
+            setOnlyWhenOnline(schedule?.onlyWhenOnline ?? true);
+            setError(null);
+        }
+    }, [visible, schedule]);
 
-    const submit = (values: Values, { setSubmitting }: FormikHelpers<Values>) => {
-        clearFlashes('schedule:edit');
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!name.trim()) {
+            setError('A schedule name must be provided.');
+            return;
+        }
+        setSubmitting(true);
+        setError(null);
+
         createOrUpdateSchedule(uuid, {
             id: schedule?.id,
-            name: values.name,
-            cron: {
-                minute: values.minute,
-                hour: values.hour,
-                dayOfWeek: values.dayOfWeek,
-                month: values.month,
-                dayOfMonth: values.dayOfMonth,
-            },
-            onlyWhenOnline: values.onlyWhenOnline,
-            isActive: values.enabled,
+            name: name.trim(),
+            cron: { minute, hour, dayOfWeek, month, dayOfMonth },
+            onlyWhenOnline,
+            isActive: enabled,
         })
-            .then((schedule) => {
-                setSubmitting(false);
-                appendSchedule(schedule);
-                dismiss();
+            .then((saved) => {
+                appendSchedule(saved);
+                onModalDismissed();
             })
-            .catch((error) => {
-                console.error(error);
-
+            .catch((err) => {
+                console.error(err);
+                setError(httpErrorToHuman(err));
+            })
+            .finally(() => {
                 setSubmitting(false);
-                addError({ key: 'schedule:edit', message: httpErrorToHuman(error) });
             });
     };
 
     return (
-        <Formik
-            onSubmit={submit}
-            initialValues={
-                {
-                    name: schedule?.name || '',
-                    minute: schedule?.cron.minute || '*/5',
-                    hour: schedule?.cron.hour || '*',
-                    dayOfMonth: schedule?.cron.dayOfMonth || '*',
-                    month: schedule?.cron.month || '*',
-                    dayOfWeek: schedule?.cron.dayOfWeek || '*',
-                    enabled: schedule?.isActive ?? true,
-                    onlyWhenOnline: schedule?.onlyWhenOnline ?? true,
-                } as Values
+        <AdminModal
+            open={visible}
+            onClose={() => !submitting && onModalDismissed()}
+            title={
+                schedule
+                    ? t('server.schedules.edit_schedule', 'Edit Schedule')
+                    : t('server.schedules.create_schedule', 'Create Schedule')
+            }
+            size={'lg'}
+            footer={
+                <>
+                    <AdminButton variant={'secondary'} size={'sm'} disabled={submitting} onClick={onModalDismissed}>
+                        {t('common.cancel', 'Cancel')}
+                    </AdminButton>
+                    <AdminButton
+                        type={'submit'}
+                        form={'edit-schedule-modal-form'}
+                        variant={'primary'}
+                        size={'sm'}
+                        loading={submitting}
+                    >
+                        {schedule
+                            ? t('common.save_changes', 'Save Changes')
+                            : t('server.schedules.create_schedule', 'Create Schedule')}
+                    </AdminButton>
+                </>
             }
         >
-            {({ isSubmitting }) => (
-                <Form>
-                    <h3 css={tw`text-2xl mb-6`}>{schedule ? 'Edit schedule' : 'Create new schedule'}</h3>
-                    <FlashMessageRender byKey={'schedule:edit'} css={tw`mb-6`} />
-                    <Field
-                        name={'name'}
-                        label={'Schedule name'}
-                        description={'A human readable identifier for this schedule.'}
+            <form id={'edit-schedule-modal-form'} onSubmit={submit} className={'space-y-4'}>
+                {error && <AdminAlert type={'error'} message={error} onDismiss={() => setError(null)} />}
+
+                <AdminField
+                    label={t('server.schedules.schedule_name', 'Schedule Name')}
+                    htmlFor={'schedule_name'}
+                    required
+                >
+                    <AdminInput
+                        id={'schedule_name'}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        autoFocus
+                        required
                     />
-                    <div css={tw`grid grid-cols-2 sm:grid-cols-5 gap-4 mt-6`}>
-                        <Field name={'minute'} label={'Minute'} />
-                        <Field name={'hour'} label={'Hour'} />
-                        <Field name={'dayOfMonth'} label={'Day of month'} />
-                        <Field name={'month'} label={'Month'} />
-                        <Field name={'dayOfWeek'} label={'Day of week'} />
+                </AdminField>
+
+                <div>
+                    <div className={'grid grid-cols-2 sm:grid-cols-5 gap-3'} dir={'ltr'}>
+                        <AdminField label={t('server.schedules.cron_minute', 'Minute')} htmlFor={'cron_min'}>
+                            <AdminInput
+                                id={'cron_min'}
+                                dir={'ltr'}
+                                value={minute}
+                                onChange={(e) => setMinute(e.target.value)}
+                                className={'font-mono tabular-nums'}
+                            />
+                        </AdminField>
+                        <AdminField label={t('server.schedules.cron_hour', 'Hour')} htmlFor={'cron_hour'}>
+                            <AdminInput
+                                id={'cron_hour'}
+                                dir={'ltr'}
+                                value={hour}
+                                onChange={(e) => setHour(e.target.value)}
+                                className={'font-mono tabular-nums'}
+                            />
+                        </AdminField>
+                        <AdminField label={t('server.schedules.cron_day_month', 'Day of Month')} htmlFor={'cron_dom'}>
+                            <AdminInput
+                                id={'cron_dom'}
+                                dir={'ltr'}
+                                value={dayOfMonth}
+                                onChange={(e) => setDayOfMonth(e.target.value)}
+                                className={'font-mono tabular-nums'}
+                            />
+                        </AdminField>
+                        <AdminField label={t('server.schedules.cron_month', 'Month')} htmlFor={'cron_month'}>
+                            <AdminInput
+                                id={'cron_month'}
+                                dir={'ltr'}
+                                value={month}
+                                onChange={(e) => setMonth(e.target.value)}
+                                className={'font-mono tabular-nums'}
+                            />
+                        </AdminField>
+                        <AdminField label={t('server.schedules.cron_day_week', 'Day of Week')} htmlFor={'cron_dow'}>
+                            <AdminInput
+                                id={'cron_dow'}
+                                dir={'ltr'}
+                                value={dayOfWeek}
+                                onChange={(e) => setDayOfWeek(e.target.value)}
+                                className={'font-mono tabular-nums'}
+                            />
+                        </AdminField>
                     </div>
-                    <p css={tw`text-neutral-400 text-xs mt-2`}>
-                        The schedule system supports the use of Cronjob syntax when defining when tasks should begin
-                        running. Use the fields above to specify when these tasks should begin running.
-                    </p>
-                    <div css={tw`mt-6 bg-neutral-700 border border-neutral-800 shadow-inner p-4 rounded`}>
-                        <Switch
-                            name={'show_cheatsheet'}
-                            description={'Show the cron cheatsheet for some examples.'}
-                            label={'Show Cheatsheet'}
-                            defaultChecked={showCheatsheet}
-                            onChange={() => setShowCheetsheet((s) => !s)}
+                </div>
+
+                <div className={'rounded-lg border border-white/10 bg-white/[0.03] p-4 space-y-4'}>
+                    <AdminSwitch
+                        checked={showCheatsheet}
+                        onChange={setShowCheatsheet}
+                        label={t('common.details', 'Details')}
+                    />
+                    {showCheatsheet && <ScheduleCheatsheetCards />}
+                </div>
+
+                <div className={'rounded-lg border border-white/10 bg-white/[0.03] p-4 space-y-4'}>
+                    <AdminSwitch
+                        checked={onlyWhenOnline}
+                        onChange={setOnlyWhenOnline}
+                        label={t('server.schedules.only_when_online', 'Only When Server Is Online')}
+                    />
+                    <div className={'border-t border-white/10 pt-4'}>
+                        <AdminSwitch
+                            checked={enabled}
+                            onChange={setEnabled}
+                            label={t('server.schedules.schedule_enabled', 'Schedule Enabled')}
                         />
-                        {showCheatsheet && (
-                            <div css={tw`block md:flex w-full`}>
-                                <ScheduleCheatsheetCards />
-                            </div>
-                        )}
                     </div>
-                    <div css={tw`mt-6 bg-neutral-700 border border-neutral-800 shadow-inner p-4 rounded`}>
-                        <FormikSwitch
-                            name={'onlyWhenOnline'}
-                            description={'Only execute this schedule when the server is in a running state.'}
-                            label={'Only When Server Is Online'}
-                        />
-                    </div>
-                    <div css={tw`mt-6 bg-neutral-700 border border-neutral-800 shadow-inner p-4 rounded`}>
-                        <FormikSwitch
-                            name={'enabled'}
-                            description={'This schedule will be executed automatically if enabled.'}
-                            label={'Schedule Enabled'}
-                        />
-                    </div>
-                    <div css={tw`mt-6 text-right`}>
-                        <Button className={'w-full sm:w-auto'} type={'submit'} disabled={isSubmitting}>
-                            {schedule ? 'Save changes' : 'Create schedule'}
-                        </Button>
-                    </div>
-                </Form>
-            )}
-        </Formik>
+                </div>
+            </form>
+        </AdminModal>
     );
 };
 
-export default asModal<Props>()(EditScheduleModal);
+export default EditScheduleModal;

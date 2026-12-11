@@ -21,10 +21,10 @@ interface Props<T> {
 }
 
 const Block = styled(Button)`
-    ${tw`p-0 w-10 h-10`}
+    ${tw`p-0 w-9 h-9 tabular-nums`}
 
     &:not(:last-of-type) {
-        ${tw`mr-2`};
+        ${tw`mr-1.5`};
     }
 `;
 
@@ -34,8 +34,6 @@ function Pagination<T>({ data: { items, pagination }, onPageSelect, children }: 
 
     const pages = [];
 
-    // Start two spaces before the current page. If that puts us before the starting page default
-    // to the first page as the starting point.
     const start = Math.max(pagination.currentPage - 2, 1);
     const end = Math.min(pagination.totalPages, pagination.currentPage + 5);
 
@@ -47,16 +45,15 @@ function Pagination<T>({ data: { items, pagination }, onPageSelect, children }: 
         <>
             {children({ items, isFirstPage, isLastPage })}
             {pages.length > 1 && (
-                <div css={tw`mt-4 flex justify-center`}>
+                <div css={tw`mt-5 flex justify-center`}>
                     {pages[0] > 1 && !isFirstPage && (
-                        <Block isSecondary color={'primary'} onClick={() => onPageSelect(1)}>
+                        <Block isSecondary onClick={() => onPageSelect(1)}>
                             <FontAwesomeIcon icon={faAngleDoubleLeft} />
                         </Block>
                     )}
                     {pages.map((i) => (
                         <Block
                             isSecondary={pagination.currentPage !== i}
-                            color={'primary'}
                             key={`block_page_${i}`}
                             onClick={() => onPageSelect(i)}
                         >
@@ -64,7 +61,7 @@ function Pagination<T>({ data: { items, pagination }, onPageSelect, children }: 
                         </Block>
                     ))}
                     {pages[4] < pagination.totalPages && !isLastPage && (
-                        <Block isSecondary color={'primary'} onClick={() => onPageSelect(pagination.totalPages)}>
+                        <Block isSecondary onClick={() => onPageSelect(pagination.totalPages)}>
                             <FontAwesomeIcon icon={faAngleDoubleRight} />
                         </Block>
                     )}

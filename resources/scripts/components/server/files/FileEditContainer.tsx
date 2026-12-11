@@ -10,26 +10,27 @@ import Can from '@/components/elements/Can';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import PageContentBlock from '@/components/elements/PageContentBlock';
 import { ServerError } from '@/components/elements/ScreenBlock';
-import tw from 'twin.macro';
-import Button from '@/components/elements/Button';
-import Select from '@/components/elements/Select';
 import modes from '@/modes';
 import useFlash from '@/plugins/useFlash';
 import { ServerContext } from '@/state/server';
 import ErrorBoundary from '@/components/elements/ErrorBoundary';
 import { encodePathSegments, hashToPath } from '@/helpers';
 import { dirname } from 'pathe';
-import CodemirrorEditor from '@/components/elements/CodemirrorEditor';
+import MonacoEditor from '@/components/elements/MonacoEditor';
+import { AdminAlert, AdminButton, AdminSelect } from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 const getNewFileDraftKey = (uuid: string, directory: string) => `pterodactyl:new-file:${uuid}:${directory}`;
 
 export default () => {
+    const { t } = useTranslation('ui');
     const [error, setError] = useState('');
     const { action } = useParams<{ action: 'new' | string }>();
     const [loading, setLoading] = useState(action === 'edit');
     const [content, setContent] = useState('');
     const [modalVisible, setModalVisible] = useState(false);
     const [mode, setMode] = useState('text/plain');
+    const [manualMode, setManualMode] = useState(false);
 
     const history = useHistory();
     const { hash } = useLocation();
@@ -62,8 +63,12 @@ export default () => {
     }, [directory, setDirectory]);
 
     useEffect(() => {
-        if (!draftKey) return;
+        setManualMode(false);
+        setMode('text/plain');
+    }, [action, filePath]);
 
+    useEffect(() => {
+        if (!draftKey) return;
         setContent(sessionStorage.getItem(draftKey) || '');
     }, [draftKey]);
 
@@ -93,7 +98,6 @@ export default () => {
 
         try {
             const content = await fetchFileContent();
-
             await saveFileContents(uuid, name || filePath, content);
 
             if (name) {
@@ -120,24 +124,63 @@ export default () => {
     }
 
     return (
-        <PageContentBlock>
-            <FlashMessageRender byKey={'files:view'} css={tw`mb-4`} />
+        <PageContentBlock
+            title={
+                action === 'edit' ? t('server.files.edit_file', 'Edit File') : t('server.files.new_file', 'New File')
+            }
+        >
+            <FlashMessageRender byKey={'files:view'} className={'mb-4'} />
             <ErrorBoundary>
-                <div css={tw`mb-4`}>
+                <div
+                    className={
+                        'mb-4 border-b border-[#1f1f1f] pb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
+                    }
+                >
                     <FileManagerBreadcrumbs withinFileEditor isNewFile={action !== 'edit'} />
+                    <div className={'flex items-center gap-2 shrink-0'}>
+                        <div className={'w-44'}>
+                            <AdminSelect
+                                value={mode}
+                                onChange={(e) => {
+                                    setManualMode(true);
+                                    setMode(e.target.value);
+                                }}
+                                aria-label={t('server.files.detect_language', 'Syntax')}
+                            >
+                                {modes.map((m) => (
+                                    <option key={`${m.name}_${m.mime}`} value={m.mime}>
+                                        {m.name}
+                                    </option>
+                                ))}
+                            </AdminSelect>
+                        </div>
+                        {action === 'edit' ? (
+                            <Can action={'file.update'}>
+                                <AdminButton variant={'primary'} size={'sm'} onClick={() => save()}>
+                                    {t('server.files.save_content', 'Save File')}
+                                </AdminButton>
+                            </Can>
+                        ) : (
+                            <Can action={'file.create'}>
+                                <AdminButton variant={'primary'} size={'sm'} onClick={() => setModalVisible(true)}>
+                                    {t('server.files.create_file', 'Create File')}
+                                </AdminButton>
+                            </Can>
+                        )}
+                    </div>
                 </div>
             </ErrorBoundary>
+
             {hash.replace(/^#/, '').endsWith('.pteroignore') && (
-                <div css={tw`mb-4 p-4 border-l-4 bg-neutral-900 rounded border-cyan-400`}>
-                    <p css={tw`text-neutral-300 text-sm`}>
-                        You&apos;re editing a <code css={tw`font-mono bg-black rounded py-px px-1`}>.pteroignore</code>{' '}
-                        file. Any files or directories listed in here will be excluded from backups. Wildcards are
-                        supported by using an asterisk (<code css={tw`font-mono bg-black rounded py-px px-1`}>*</code>).
-                        You can negate a prior rule by prepending an exclamation point (
-                        <code css={tw`font-mono bg-black rounded py-px px-1`}>!</code>).
-                    </p>
-                </div>
+                <AdminAlert
+                    type={'info'}
+                    className={'mb-4'}
+                    message={
+                        'You are editing a .pteroignore file. Listed paths are excluded from backups; use * for wildcards and ! to negate a prior rule.'
+                    }
+                />
             )}
+
             <FileNameModal
                 visible={modalVisible}
                 onDismissed={() => setModalVisible(false)}
@@ -146,11 +189,13 @@ export default () => {
                     save(name);
                 }}
             />
-            <div css={tw`relative`}>
+
+            <div className={'relative rounded-xl border border-[#1f1f1f] overflow-hidden'} dir={'ltr'}>
                 <SpinnerOverlay visible={loading} />
-                <CodemirrorEditor
+                <MonacoEditor
                     mode={mode}
-                    filename={hash.replace(/^#/, '')}
+                    manualMode={manualMode}
+                    filename={action === 'edit' ? hash.replace(/^#/, '') : undefined}
                     onModeChanged={setMode}
                     initialContent={content}
                     fetchContent={(value) => {
@@ -165,30 +210,6 @@ export default () => {
                     }}
                     onContentChanged={action === 'new' ? saveDraft : undefined}
                 />
-            </div>
-            <div css={tw`flex justify-end mt-4`}>
-                <div css={tw`flex-1 sm:flex-none rounded bg-neutral-900 mr-4`}>
-                    <Select value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
-                        {modes.map((mode) => (
-                            <option key={`${mode.name}_${mode.mime}`} value={mode.mime}>
-                                {mode.name}
-                            </option>
-                        ))}
-                    </Select>
-                </div>
-                {action === 'edit' ? (
-                    <Can action={'file.update'}>
-                        <Button css={tw`flex-1 sm:flex-none`} onClick={() => save()}>
-                            Save Content
-                        </Button>
-                    </Can>
-                ) : (
-                    <Can action={'file.create'}>
-                        <Button css={tw`flex-1 sm:flex-none`} onClick={() => setModalVisible(true)}>
-                            Create File
-                        </Button>
-                    </Can>
-                )}
             </div>
         </PageContentBlock>
     );

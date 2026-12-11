@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Modal, { RequiredModalProps } from '@/components/elements/Modal';
 import { Field as FormikField, Form, Formik, FormikHelpers, useFormikContext } from 'formik';
 import { boolean, object, string } from 'yup';
@@ -7,13 +8,12 @@ import FormikFieldWrapper from '@/components/elements/FormikFieldWrapper';
 import useFlash from '@/plugins/useFlash';
 import createServerBackup from '@/api/server/backups/createServerBackup';
 import FlashMessageRender from '@/components/FlashMessageRender';
-import Button from '@/components/elements/Button';
-import tw from 'twin.macro';
 import { Textarea } from '@/components/elements/Input';
 import getServerBackups from '@/api/swr/getServerBackups';
 import { ServerContext } from '@/state/server';
 import FormikSwitch from '@/components/elements/FormikSwitch';
 import Can from '@/components/elements/Can';
+import { AdminButton } from '@/components/admin/AdminElements';
 
 interface Values {
     name: string;
@@ -27,29 +27,29 @@ const ModalContent = ({ ...props }: RequiredModalProps) => {
     return (
         <Modal {...props} showSpinnerOverlay={isSubmitting}>
             <Form>
-                <FlashMessageRender byKey={'backups:create'} css={tw`mb-4`} />
-                <h2 css={tw`text-2xl mb-6`}>Create server backup</h2>
+                <FlashMessageRender byKey={'backups:create'} className={'mb-4'} />
+                <h2 className={'text-base font-semibold text-[#ededed] mb-4 pb-3 border-b border-white/10'}>
+                    Create server backup
+                </h2>
                 <Field
                     name={'name'}
                     label={'Backup name'}
                     description={'If provided, the name that should be used to reference this backup.'}
                 />
-                <div css={tw`mt-6`}>
+                <div className={'mt-5'}>
                     <FormikFieldWrapper
                         name={'ignored'}
                         label={'Ignored Files & Directories'}
                         description={`
                             Enter the files or folders to ignore while generating this backup. Leave blank to use
                             the contents of the .pteroignore file in the root of the server directory if present.
-                            Wildcard matching of files and folders is supported in addition to negating a rule by
-                            prefixing the path with an exclamation point.
                         `}
                     >
-                        <FormikField as={Textarea} name={'ignored'} rows={6} />
+                        <FormikField as={Textarea} name={'ignored'} rows={5} />
                     </FormikFieldWrapper>
                 </div>
                 <Can action={'backup.delete'}>
-                    <div css={tw`mt-6 bg-neutral-700 border border-neutral-800 shadow-inner p-4 rounded`}>
+                    <div className={'mt-5 bg-white/[0.03] border border-white/10 p-4 rounded-xl'}>
                         <FormikSwitch
                             name={'isLocked'}
                             label={'Locked'}
@@ -57,10 +57,13 @@ const ModalContent = ({ ...props }: RequiredModalProps) => {
                         />
                     </div>
                 </Can>
-                <div css={tw`flex justify-end mt-6`}>
-                    <Button type={'submit'} disabled={isSubmitting}>
+                <div className={'flex justify-end gap-2 mt-6 pt-4 border-t border-white/10'}>
+                    <AdminButton variant={'secondary'} size={'sm'} onClick={() => props.onDismissed()}>
+                        Cancel
+                    </AdminButton>
+                    <AdminButton type={'submit'} variant={'primary'} size={'sm'} loading={isSubmitting}>
                         Start backup
-                    </Button>
+                    </AdminButton>
                 </div>
             </Form>
         </Modal>
@@ -68,6 +71,7 @@ const ModalContent = ({ ...props }: RequiredModalProps) => {
 };
 
 export default () => {
+    const { t } = useTranslation('ui');
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const { clearFlashes, clearAndAddHttpError } = useFlash();
     const [visible, setVisible] = useState(false);
@@ -108,9 +112,9 @@ export default () => {
                     <ModalContent appear visible={visible} onDismissed={() => setVisible(false)} />
                 </Formik>
             )}
-            <Button css={tw`w-full sm:w-auto`} onClick={() => setVisible(true)}>
-                Create backup
-            </Button>
+            <AdminButton variant={'primary'} size={'sm'} onClick={() => setVisible(true)}>
+                {t('server.backups.create_backup', 'Create Backup')}
+            </AdminButton>
         </>
     );
 };

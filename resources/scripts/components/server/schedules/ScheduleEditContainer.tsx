@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useHistory, useParams } from 'react-router-dom';
+import { Link, useHistory, useParams } from 'react-router-dom';
 import getServerSchedule from '@/api/server/schedules/getServerSchedule';
 import Spinner from '@/components/elements/Spinner';
 import FlashMessageRender from '@/components/FlashMessageRender';
@@ -10,37 +10,30 @@ import Can from '@/components/elements/Can';
 import useFlash from '@/plugins/useFlash';
 import { ServerContext } from '@/state/server';
 import PageContentBlock from '@/components/elements/PageContentBlock';
-import tw from 'twin.macro';
-import { Button } from '@/components/elements/button/index';
 import ScheduleTaskRow from '@/components/server/schedules/ScheduleTaskRow';
 import isEqual from 'react-fast-compare';
 import { format } from 'date-fns';
-import ScheduleCronRow from '@/components/server/schedules/ScheduleCronRow';
 import RunScheduleButton from '@/components/server/schedules/RunScheduleButton';
+import { AdminButton, AdminPanel } from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 interface Params {
     id: string;
 }
 
-const CronBox = ({ title, value }: { title: string; value: string }) => (
-    <div css={tw`bg-neutral-700 rounded p-3`}>
-        <p css={tw`text-neutral-300 text-sm`}>{title}</p>
-        <p css={tw`text-xl font-medium text-neutral-100`}>{value}</p>
+const CronCell = ({ title, value }: { title: string; value: string }) => (
+    <div className={'p-4'}>
+        <p className={'text-xs text-[#888888]'}>{title}</p>
+        <p className={'mt-1 font-mono text-lg font-medium text-[#ededed] tabular-nums'}>
+            <span dir={'ltr'} className={'inline-block'}>
+                {value}
+            </span>
+        </p>
     </div>
 );
 
-const ActivePill = ({ active }: { active: boolean }) => (
-    <span
-        css={[
-            tw`rounded-full px-2 py-px text-xs ml-4 uppercase`,
-            active ? tw`bg-green-600 text-green-100` : tw`bg-red-600 text-red-100`,
-        ]}
-    >
-        {active ? 'Active' : 'Inactive'}
-    </span>
-);
-
 export default () => {
+    const { t } = useTranslation('ui');
     const history = useHistory();
     const { id: scheduleId } = useParams<Params>();
 
@@ -65,7 +58,7 @@ export default () => {
 
         clearFlashes('schedules');
         getServerSchedule(uuid, Number(scheduleId))
-            .then((schedule) => appendSchedule(schedule))
+            .then((sched) => appendSchedule(sched))
             .catch((error) => {
                 console.error(error);
                 clearAndAddHttpError({ error, key: 'schedules' });
@@ -78,95 +71,130 @@ export default () => {
     }, []);
 
     return (
-        <PageContentBlock title={'Schedules'}>
-            <FlashMessageRender byKey={'schedules'} css={tw`mb-4`} />
+        <PageContentBlock title={schedule ? schedule.name : t('server.schedules.title', 'Schedules')}>
+            <FlashMessageRender byKey={'schedules'} className={'mb-4'} />
             {!schedule || isLoading ? (
                 <Spinner size={'large'} centered />
             ) : (
-                <>
-                    <ScheduleCronRow cron={schedule.cron} css={tw`sm:hidden bg-neutral-700 rounded mb-4 p-3`} />
-                    <div css={tw`rounded shadow`}>
-                        <div
-                            css={tw`sm:flex items-center bg-neutral-900 p-3 sm:p-6 border-b-4 border-neutral-600 rounded-t`}
-                        >
-                            <div css={tw`flex-1`}>
-                                <h3 css={tw`flex items-center text-neutral-100 text-2xl`}>
+                <div className={'space-y-6'}>
+                    <header
+                        className={
+                            'border-b border-[#1f1f1f] pb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'
+                        }
+                    >
+                        <div className={'min-w-0'}>
+                            <nav className={'flex items-center gap-2 text-sm text-[#888888] mb-2'}>
+                                <Link
+                                    to={`/server/${id}/schedules`}
+                                    className={'hover:text-[#ededed] transition-colors'}
+                                >
+                                    {t('server.schedules.title', 'Schedules')}
+                                </Link>
+                                <span aria-hidden={'true'}>/</span>
+                                <span className={'text-[#ededed] truncate'}>{schedule.name}</span>
+                            </nav>
+                            <div className={'flex items-center gap-2.5'}>
+                                <span
+                                    className={`w-2 h-2 rounded-full shrink-0 ${
+                                        schedule.isProcessing
+                                            ? 'bg-[#eab308]'
+                                            : schedule.isActive
+                                            ? 'bg-[#22c55e]'
+                                            : 'bg-[#52525b]'
+                                    }`}
+                                    aria-hidden={'true'}
+                                />
+                                <h1 className={'text-2xl font-semibold tracking-tight text-[#ededed] truncate'}>
                                     {schedule.name}
-                                    {schedule.isProcessing ? (
-                                        <span
-                                            css={tw`flex items-center rounded-full px-2 py-px text-xs ml-4 uppercase bg-neutral-600 text-white`}
-                                        >
-                                            <Spinner css={tw`w-3! h-3! mr-2`} />
-                                            Processing
-                                        </span>
-                                    ) : (
-                                        <ActivePill active={schedule.isActive} />
-                                    )}
-                                </h3>
-                                <p css={tw`mt-1 text-sm text-neutral-200`}>
-                                    Last run at:&nbsp;
-                                    {schedule.lastRunAt ? (
-                                        format(schedule.lastRunAt, "MMM do 'at' h:mma")
-                                    ) : (
-                                        <span css={tw`text-neutral-300`}>n/a</span>
-                                    )}
-                                    <span css={tw`ml-4 pl-4 border-l-4 border-neutral-600 py-px`}>
-                                        Next run at:&nbsp;
-                                        {schedule.nextRunAt ? (
-                                            format(schedule.nextRunAt, "MMM do 'at' h:mma")
-                                        ) : (
-                                            <span css={tw`text-neutral-300`}>n/a</span>
-                                        )}
-                                    </span>
-                                </p>
+                                </h1>
+                                <span className={'text-sm text-[#888888]'}>
+                                    {schedule.isProcessing
+                                        ? t('server.schedules.processing', 'Processing')
+                                        : schedule.isActive
+                                        ? t('common.active', 'Active')
+                                        : t('common.inactive', 'Inactive')}
+                                </span>
                             </div>
-                            <div css={tw`flex sm:block mt-3 sm:mt-0`}>
-                                <Can action={'schedule.update'}>
-                                    <Button.Text className={'flex-1 mr-4'} onClick={toggleEditModal}>
-                                        Edit
-                                    </Button.Text>
-                                    <NewTaskButton schedule={schedule} />
-                                </Can>
-                            </div>
+                            <p className={'mt-1.5 text-sm text-[#888888] tabular-nums'}>
+                                {t('server.schedules.last_run', 'Last Run')}:{' '}
+                                <span dir={'ltr'}>
+                                    {schedule.lastRunAt
+                                        ? format(schedule.lastRunAt, "MMM do 'at' h:mma")
+                                        : t('common.none', 'None')}
+                                </span>
+                                <span className={'mx-2 text-[#333333]'}>|</span>
+                                {t('server.schedules.next_run', 'Next Run')}:{' '}
+                                <span dir={'ltr'}>
+                                    {schedule.nextRunAt ? format(schedule.nextRunAt, "MMM do 'at' h:mma") : '—'}
+                                </span>
+                            </p>
                         </div>
-                        <div css={tw`hidden sm:grid grid-cols-5 md:grid-cols-5 gap-4 mb-4 mt-4`}>
-                            <CronBox title={'Minute'} value={schedule.cron.minute} />
-                            <CronBox title={'Hour'} value={schedule.cron.hour} />
-                            <CronBox title={'Day (Month)'} value={schedule.cron.dayOfMonth} />
-                            <CronBox title={'Month'} value={schedule.cron.month} />
-                            <CronBox title={'Day (Week)'} value={schedule.cron.dayOfWeek} />
-                        </div>
-                        <div css={tw`bg-neutral-700 rounded-b`}>
-                            {schedule.tasks.length > 0
-                                ? schedule.tasks
-                                      .sort((a, b) =>
-                                          a.sequenceId === b.sequenceId ? 0 : a.sequenceId > b.sequenceId ? 1 : -1
-                                      )
-                                      .map((task) => (
-                                          <ScheduleTaskRow
-                                              key={`${schedule.id}_${task.id}`}
-                                              task={task}
-                                              schedule={schedule}
-                                          />
-                                      ))
-                                : null}
-                        </div>
-                    </div>
-                    <EditScheduleModal visible={showEditModal} schedule={schedule} onModalDismissed={toggleEditModal} />
-                    <div css={tw`mt-6 flex sm:justify-end`}>
-                        <Can action={'schedule.delete'}>
-                            <DeleteScheduleButton
-                                scheduleId={schedule.id}
-                                onDeleted={() => history.push(`/server/${id}/schedules`)}
-                            />
-                        </Can>
-                        {schedule.tasks.length > 0 && (
+
+                        <div className={'flex flex-wrap items-center gap-2 shrink-0'}>
                             <Can action={'schedule.update'}>
-                                <RunScheduleButton schedule={schedule} />
+                                <AdminButton variant={'secondary'} size={'sm'} onClick={toggleEditModal}>
+                                    {t('common.edit', 'Edit')}
+                                </AdminButton>
+                                <NewTaskButton schedule={schedule} />
                             </Can>
-                        )}
+                            {schedule.tasks.length > 0 && (
+                                <Can action={'schedule.update'}>
+                                    <RunScheduleButton schedule={schedule} />
+                                </Can>
+                            )}
+                            <Can action={'schedule.delete'}>
+                                <DeleteScheduleButton
+                                    scheduleId={schedule.id}
+                                    onDeleted={() => history.push(`/server/${id}/schedules`)}
+                                />
+                            </Can>
+                        </div>
+                    </header>
+
+                    {/* 5-Column Cron Hairline Strip */}
+                    <div
+                        className={
+                            'bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-[#1f1f1f]'
+                        }
+                    >
+                        <CronCell title={t('server.schedules.cron_minute', 'Minute')} value={schedule.cron.minute} />
+                        <CronCell title={t('server.schedules.cron_hour', 'Hour')} value={schedule.cron.hour} />
+                        <CronCell
+                            title={t('server.schedules.cron_day_month', 'Day of Month')}
+                            value={schedule.cron.dayOfMonth}
+                        />
+                        <CronCell title={t('server.schedules.cron_month', 'Month')} value={schedule.cron.month} />
+                        <CronCell
+                            title={t('server.schedules.cron_day_week', 'Day of Week')}
+                            value={schedule.cron.dayOfWeek}
+                        />
                     </div>
-                </>
+
+                    <AdminPanel title={t('server.schedules.tasks', 'Tasks')} noPadding>
+                        {schedule.tasks.length === 0 ? (
+                            <div className={'p-8 text-sm text-[#888888] text-center'}>
+                                {t('server.schedules.no_tasks', 'No tasks added to this schedule.')}
+                            </div>
+                        ) : (
+                            <div className={'divide-y divide-[#1f1f1f]'}>
+                                {schedule.tasks
+                                    .slice()
+                                    .sort((a, b) =>
+                                        a.sequenceId === b.sequenceId ? 0 : a.sequenceId > b.sequenceId ? 1 : -1
+                                    )
+                                    .map((task) => (
+                                        <ScheduleTaskRow
+                                            key={`${schedule.id}_${task.id}`}
+                                            task={task}
+                                            schedule={schedule}
+                                        />
+                                    ))}
+                            </div>
+                        )}
+                    </AdminPanel>
+
+                    <EditScheduleModal visible={showEditModal} schedule={schedule} onModalDismissed={toggleEditModal} />
+                </div>
             )}
         </PageContentBlock>
     );

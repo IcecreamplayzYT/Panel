@@ -1,53 +1,75 @@
-import * as React from 'react';
-import ContentBox from '@/components/elements/ContentBox';
+import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import UpdatePasswordForm from '@/components/dashboard/forms/UpdatePasswordForm';
 import UpdateEmailAddressForm from '@/components/dashboard/forms/UpdateEmailAddressForm';
 import ConfigureTwoFactorForm from '@/components/dashboard/forms/ConfigureTwoFactorForm';
-import PageContentBlock from '@/components/elements/PageContentBlock';
-import tw from 'twin.macro';
-import { breakpoint } from '@/theme';
-import styled from 'styled-components/macro';
-import MessageBox from '@/components/MessageBox';
-import { useLocation } from 'react-router-dom';
-
-const Container = styled.div`
-    ${tw`flex flex-wrap`};
-
-    & > div {
-        ${tw`w-full`};
-
-        ${breakpoint('sm')`
-      width: calc(50% - 1rem);
-    `}
-
-        ${breakpoint('md')`
-      ${tw`w-auto flex-1`};
-    `}
-    }
-`;
+import {
+    AdminAlert,
+    AdminField,
+    AdminPageHeader,
+    AdminPanel,
+    useDocumentTitle,
+} from '@/components/admin/AdminElements';
+import DashboardFlash from '@/components/dashboard/DashboardFlash';
+import LanguageSwitcher from '@/components/elements/LanguageSwitcher';
 
 export default () => {
+    const { t } = useTranslation('ui');
+    useDocumentTitle(t('account.overview_title'));
     const { state } = useLocation<undefined | { twoFactorRedirect?: boolean }>();
+    const [langSaved, setLangSaved] = useState(false);
 
     return (
-        <PageContentBlock title={'Account Overview'}>
+        <div className={'max-w-[1280px] mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6'}>
+            <AdminPageHeader
+                title={t('account.overview_title')}
+                description={t('account.overview_subtitle')}
+                breadcrumbs={[{ label: t('nav.client'), to: '/' }, { label: t('nav.account') }]}
+            />
+
             {state?.twoFactorRedirect && (
-                <MessageBox title={'2-Factor Required'} type={'error'}>
-                    Your account must have two-factor authentication enabled in order to continue.
-                </MessageBox>
+                <AdminAlert
+                    type={'error'}
+                    message={'Your account must have two-factor authentication enabled in order to continue.'}
+                />
             )}
 
-            <Container css={[tw`lg:grid lg:grid-cols-3 mb-10`, state?.twoFactorRedirect ? tw`mt-4` : tw`mt-10`]}>
-                <ContentBox title={'Update Password'} showFlashes={'account:password'}>
+            <div className={'grid grid-cols-1 lg:grid-cols-2 gap-6 items-start'}>
+                <AdminPanel title={t('account.update_password')}>
+                    <DashboardFlash byKey={'account:password'} className={'mb-4'} />
                     <UpdatePasswordForm />
-                </ContentBox>
-                <ContentBox css={tw`mt-8 sm:mt-0 sm:ml-8`} title={'Update Email Address'} showFlashes={'account:email'}>
+                </AdminPanel>
+
+                <AdminPanel title={t('account.update_email')}>
+                    <DashboardFlash byKey={'account:email'} className={'mb-4'} />
                     <UpdateEmailAddressForm />
-                </ContentBox>
-                <ContentBox css={tw`md:ml-8 mt-8 md:mt-0`} title={'Two-Step Verification'}>
+                </AdminPanel>
+
+                <AdminPanel title={t('account.two_factor_title')}>
                     <ConfigureTwoFactorForm />
-                </ContentBox>
-            </Container>
-        </PageContentBlock>
+                </AdminPanel>
+
+                <AdminPanel title={t('account.language_title')} description={t('account.language_subtitle')}>
+                    <div className={'space-y-4'}>
+                        {langSaved && (
+                            <AdminAlert
+                                type={'success'}
+                                message={t('account.language_saved')}
+                                onDismiss={() => setLangSaved(false)}
+                            />
+                        )}
+                        <AdminField label={t('account.language_label')}>
+                            <LanguageSwitcher
+                                fullWidth
+                                onChanged={() => {
+                                    setLangSaved(true);
+                                }}
+                            />
+                        </AdminField>
+                    </div>
+                </AdminPanel>
+            </div>
+        </div>
     );
 };

@@ -1,41 +1,47 @@
-import React, { useContext } from 'react';
-import tw from 'twin.macro';
-import Button from '@/components/elements/Button';
-import asModal from '@/hoc/asModal';
-import ModalContext from '@/context/ModalContext';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
 import CopyOnClick from '@/components/elements/CopyOnClick';
+import { AdminAlert, AdminButton, AdminModal } from '@/components/admin/AdminElements';
 
 interface Props {
     apiKey: string;
+    visible: boolean;
+    onModalDismissed: () => void;
 }
 
-const ApiKeyModal = ({ apiKey }: Props) => {
-    const { dismiss } = useContext(ModalContext);
+const ApiKeyModal: React.FC<Props> = ({ apiKey, visible, onModalDismissed }) => {
+    const { t } = useTranslation('ui');
 
     return (
-        <>
-            <h3 css={tw`mb-6 text-2xl`}>Your API Key</h3>
-            <p css={tw`text-sm mb-6`}>
-                The API key you have requested is shown below. Please store this in a safe location, it will not be
-                shown again.
-            </p>
-            <pre css={tw`overflow-x-scroll text-sm bg-neutral-900 rounded py-2 px-4 font-mono`}>
+        <AdminModal
+            open={visible}
+            onClose={onModalDismissed}
+            title={t('account.api_title')}
+            description={t('account.api_key_created')}
+            size={'md'}
+            footer={
+                <AdminButton type={'button'} variant={'primary'} size={'sm'} onClick={onModalDismissed}>
+                    {t('common.close')}
+                </AdminButton>
+            }
+        >
+            <div className={'space-y-4'}>
                 <CopyOnClick text={apiKey}>
-                    <code css={tw`font-mono`}>{apiKey}</code>
+                    <pre
+                        dir={'ltr'}
+                        className={
+                            'overflow-x-auto text-sm bg-white/[0.06] border border-white/10 rounded-lg py-3 px-4 font-mono text-[#ededed] cursor-pointer select-all'
+                        }
+                    >
+                        <code>{apiKey}</code>
+                    </pre>
                 </CopyOnClick>
-            </pre>
-            <div css={tw`flex justify-end mt-6`}>
-                <Button type={'button'} onClick={() => dismiss()}>
-                    Close
-                </Button>
+                <AdminAlert type={'info'} message={t('account.api_key_created')} />
             </div>
-        </>
+        </AdminModal>
     );
 };
 
 ApiKeyModal.displayName = 'ApiKeyModal';
 
-export default asModal<Props>({
-    closeOnEscape: false,
-    closeOnBackground: false,
-})(ApiKeyModal);
+export default ApiKeyModal;

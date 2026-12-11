@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Spinner from '@/components/elements/Spinner';
 import { useFlashKey } from '@/plugins/useFlash';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
 import { ServerContext } from '@/state/server';
 import AllocationRow from '@/components/server/network/AllocationRow';
-import Button from '@/components/elements/Button';
 import createServerAllocation from '@/api/server/network/createServerAllocation';
-import tw from 'twin.macro';
 import Can from '@/components/elements/Can';
 import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
 import getServerAllocations from '@/api/swr/getServerAllocations';
 import isEqual from 'react-fast-compare';
 import { useDeepCompareEffect } from '@/plugins/useDeepCompareEffect';
+import { AdminButton } from '@/components/admin/AdminElements';
 
 const NetworkContainer = () => {
+    const { t } = useTranslation('ui');
     const [loading, setLoading] = useState(false);
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const allocationLimit = ServerContext.useStoreState((state) => state.server.data!.featureLimits.allocations);
@@ -51,31 +52,58 @@ const NetworkContainer = () => {
     };
 
     return (
-        <ServerContentBlock showFlashKey={'server:network'} title={'Network'}>
+        <ServerContentBlock showFlashKey={'server:network'} title={t('server.network.title', 'Network')}>
+            <div
+                className={
+                    'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#1f1f1f] pb-5 mb-6'
+                }
+            >
+                <div>
+                    <h1 className={'text-2xl font-semibold tracking-tight text-[#ededed]'}>
+                        {t('server.network.title', 'Network')}
+                    </h1>
+                    <p className={'mt-1 text-sm text-[#888888] tabular-nums'}>
+                        {data
+                            ? `${data.length} / ${allocationLimit} — ${t(
+                                  'server.network.subtitle',
+                                  'Manage assigned IP addresses, ports, and primary endpoint.'
+                              )}`
+                            : t(
+                                  'server.network.subtitle',
+                                  'Manage assigned IP addresses, ports, and primary endpoint.'
+                              )}
+                    </p>
+                </div>
+                {data && allocationLimit > 0 && allocationLimit > data.length && (
+                    <Can action={'allocation.create'}>
+                        <div className={'shrink-0'}>
+                            <AdminButton variant={'primary'} size={'sm'} loading={loading} onClick={onCreateAllocation}>
+                                {t('server.network.create_allocation', 'Create Allocation')}
+                            </AdminButton>
+                        </div>
+                    </Can>
+                )}
+            </div>
+
             {!data ? (
                 <Spinner size={'large'} centered />
             ) : (
-                <>
-                    {data.map((allocation) => (
-                        <AllocationRow key={`${allocation.ip}:${allocation.port}`} allocation={allocation} />
-                    ))}
-                    {allocationLimit > 0 && (
-                        <Can action={'allocation.create'}>
-                            <SpinnerOverlay visible={loading} />
-                            <div css={tw`mt-6 sm:flex items-center justify-end`}>
-                                <p css={tw`text-sm text-neutral-300 mb-4 sm:mr-6 sm:mb-0`}>
-                                    You are currently using {data.length} of {allocationLimit} allowed allocations for
-                                    this server.
-                                </p>
-                                {allocationLimit > data.length && (
-                                    <Button css={tw`w-full sm:w-auto`} color={'primary'} onClick={onCreateAllocation}>
-                                        Create Allocation
-                                    </Button>
-                                )}
-                            </div>
-                        </Can>
+                <div
+                    className={
+                        'relative bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl divide-y divide-[#1f1f1f] overflow-hidden'
+                    }
+                >
+                    <SpinnerOverlay visible={loading} />
+                    {data.length === 0 ? (
+                        <div className={'py-12 px-5 text-center text-sm text-[#888888]'}>
+                            {t('server.network.no_allocations', 'No allocations assigned to this server.')}
+                        </div>
+                    ) : (
+                        data.map((allocation) => (
+                            <AllocationRow key={`${allocation.ip}:${allocation.port}`} allocation={allocation} />
+                        ))
                     )}
-                </>
+                </div>
             )}
         </ServerContentBlock>
     );

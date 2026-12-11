@@ -1,20 +1,8 @@
 import React, { useState } from 'react';
-import {
-    faBoxOpen,
-    faCloudDownloadAlt,
-    faEllipsisH,
-    faLock,
-    faTrashAlt,
-    faUnlock,
-} from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import DropdownMenu, { DropdownButtonRow } from '@/components/elements/DropdownMenu';
 import getBackupDownloadUrl from '@/api/server/backups/getBackupDownloadUrl';
 import useFlash from '@/plugins/useFlash';
 import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
 import deleteBackup from '@/api/server/backups/deleteBackup';
-import Can from '@/components/elements/Can';
-import tw from 'twin.macro';
 import getServerBackups from '@/api/swr/getServerBackups';
 import { ServerBackup } from '@/api/server/types';
 import { ServerContext } from '@/state/server';
@@ -22,6 +10,8 @@ import Input from '@/components/elements/Input';
 import { restoreServerBackup } from '@/api/server/backups';
 import http, { httpErrorToHuman } from '@/api/http';
 import { Dialog } from '@/components/elements/dialog';
+import { AdminButton, AdminMenu, AdminMenuItem } from '@/components/admin/AdminElements';
+import { usePermissions } from '@/plugins/usePermissions';
 
 interface Props {
     backup: ServerBackup;
@@ -35,6 +25,10 @@ export default ({ backup }: Props) => {
     const [truncate, setTruncate] = useState(false);
     const { clearFlashes, clearAndAddHttpError } = useFlash();
     const { mutate } = getServerBackups();
+
+    const [canDownload] = usePermissions(['backup.download']);
+    const [canRestore] = usePermissions(['backup.restore']);
+    const [canDelete] = usePermissions(['backup.delete']);
 
     const doDownload = () => {
         setLoading(true);
@@ -117,6 +111,28 @@ export default ({ backup }: Props) => {
             .then(() => setModal(''));
     };
 
+    const menuItems: AdminMenuItem[] = [];
+    if (canDownload) {
+        menuItems.push({ label: 'Download', onClick: doDownload });
+    }
+    if (canRestore) {
+        menuItems.push({ label: 'Restore', onClick: () => setModal('restore') });
+    }
+    if (canDelete) {
+        menuItems.push({
+            label: backup.isLocked ? 'Unlock' : 'Lock',
+            onClick: onLockToggle,
+        });
+        if (!backup.isLocked) {
+            menuItems.push({
+                label: 'Delete',
+                danger: true,
+                divider: menuItems.length > 0,
+                onClick: () => setModal('delete'),
+            });
+        }
+    }
+
     return (
         <>
             <Dialog.Confirm
@@ -134,23 +150,25 @@ export default ({ backup }: Props) => {
                 title={`Restore "${backup.name}"`}
                 onConfirmed={() => doRestorationAction()}
             >
-                <p>
+                <p className={'text-sm text-[#888888]'}>
                     Your server will be stopped. You will not be able to control the power state, access the file
                     manager, or create additional backups until completed.
                 </p>
-                <p css={tw`mt-4 -mb-2 bg-gray-700 p-3 rounded`}>
-                    <label htmlFor={'restore_truncate'} css={tw`text-base flex items-center cursor-pointer`}>
+                <div className={'mt-4 bg-white/[0.04] border border-white/10 p-3 rounded-lg'}>
+                    <label
+                        htmlFor={'restore_truncate'}
+                        className={'text-sm text-[#ededed] flex items-center gap-3 cursor-pointer select-none'}
+                    >
                         <Input
                             type={'checkbox'}
-                            css={tw`text-red-500! w-5! h-5! mr-2`}
                             id={'restore_truncate'}
                             value={'true'}
                             checked={truncate}
                             onChange={() => setTruncate((s) => !s)}
                         />
-                        Delete all files before restoring backup.
+                        <span>Delete all files before restoring backup.</span>
                     </label>
-                </p>
+                </div>
             </Dialog.Confirm>
             <Dialog.Confirm
                 title={`Delete "${backup.name}"`}
@@ -163,56 +181,13 @@ export default ({ backup }: Props) => {
             </Dialog.Confirm>
             <SpinnerOverlay visible={loading} fixed />
             {backup.isSuccessful ? (
-                <DropdownMenu
-                    renderToggle={(onClick) => (
-                        <button
-                            onClick={onClick}
-                            css={tw`text-gray-200 transition-colors duration-150 hover:text-gray-100 p-2`}
-                        >
-                            <FontAwesomeIcon icon={faEllipsisH} />
-                        </button>
-                    )}
-                >
-                    <div css={tw`text-sm`}>
-                        <Can action={'backup.download'}>
-                            <DropdownButtonRow onClick={doDownload}>
-                                <FontAwesomeIcon fixedWidth icon={faCloudDownloadAlt} css={tw`text-xs`} />
-                                <span css={tw`ml-2`}>Download</span>
-                            </DropdownButtonRow>
-                        </Can>
-                        <Can action={'backup.restore'}>
-                            <DropdownButtonRow onClick={() => setModal('restore')}>
-                                <FontAwesomeIcon fixedWidth icon={faBoxOpen} css={tw`text-xs`} />
-                                <span css={tw`ml-2`}>Restore</span>
-                            </DropdownButtonRow>
-                        </Can>
-                        <Can action={'backup.delete'}>
-                            <>
-                                <DropdownButtonRow onClick={onLockToggle}>
-                                    <FontAwesomeIcon
-                                        fixedWidth
-                                        icon={backup.isLocked ? faUnlock : faLock}
-                                        css={tw`text-xs mr-2`}
-                                    />
-                                    {backup.isLocked ? 'Unlock' : 'Lock'}
-                                </DropdownButtonRow>
-                                {!backup.isLocked && (
-                                    <DropdownButtonRow danger onClick={() => setModal('delete')}>
-                                        <FontAwesomeIcon fixedWidth icon={faTrashAlt} css={tw`text-xs`} />
-                                        <span css={tw`ml-2`}>Delete</span>
-                                    </DropdownButtonRow>
-                                )}
-                            </>
-                        </Can>
-                    </div>
-                </DropdownMenu>
+                menuItems.length > 0 ? (
+                    <AdminMenu label={'Actions'} items={menuItems} />
+                ) : null
             ) : (
-                <button
-                    onClick={() => setModal('delete')}
-                    css={tw`text-gray-200 transition-colors duration-150 hover:text-gray-100 p-2`}
-                >
-                    <FontAwesomeIcon icon={faTrashAlt} />
-                </button>
+                <AdminButton variant={'danger'} size={'sm'} onClick={() => setModal('delete')}>
+                    Delete
+                </AdminButton>
             )}
         </>
     );

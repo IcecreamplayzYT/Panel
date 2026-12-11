@@ -1,17 +1,18 @@
 import React, { useContext, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Spinner from '@/components/elements/Spinner';
 import useFlash from '@/plugins/useFlash';
 import Can from '@/components/elements/Can';
 import CreateBackupButton from '@/components/server/backups/CreateBackupButton';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import BackupRow from '@/components/server/backups/BackupRow';
-import tw from 'twin.macro';
 import getServerBackups, { Context as ServerBackupContext } from '@/api/swr/getServerBackups';
 import { ServerContext } from '@/state/server';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
 import Pagination from '@/components/elements/Pagination';
 
 const BackupContainer = () => {
+    const { t } = useTranslation('ui');
     const { page, setPage } = useContext(ServerBackupContext);
     const { clearFlashes, clearAndAddHttpError } = useFlash();
     const { data: backups, error, isValidating } = getServerBackups();
@@ -33,44 +34,54 @@ const BackupContainer = () => {
     }
 
     return (
-        <ServerContentBlock title={'Backups'}>
-            <FlashMessageRender byKey={'backups'} css={tw`mb-4`} />
-            <Pagination data={backups} onPageSelect={setPage}>
-                {({ items }) =>
-                    !items.length ? (
-                        // Don't show any error messages if the server has no backups and the user cannot
-                        // create additional ones for the server.
-                        !backupLimit ? null : (
-                            <p css={tw`text-center text-sm text-neutral-300`}>
-                                {page > 1
-                                    ? "Looks like we've run out of backups to show you, try going back a page."
-                                    : 'It looks like there are no backups currently stored for this server.'}
-                            </p>
-                        )
-                    ) : (
-                        items.map((backup, index) => (
-                            <BackupRow key={backup.uuid} backup={backup} css={index > 0 ? tw`mt-2` : undefined} />
-                        ))
-                    )
+        <ServerContentBlock title={t('server.backups.title', 'Backups')}>
+            <div
+                className={
+                    'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#1f1f1f] pb-5 mb-6'
                 }
-            </Pagination>
-            {backupLimit === 0 && (
-                <p css={tw`text-center text-sm text-neutral-300`}>
-                    Backups cannot be created for this server because the backup limit is set to 0.
-                </p>
-            )}
-            <Can action={'backup.create'}>
-                <div css={tw`mt-6 sm:flex items-center justify-end`}>
-                    {backupLimit > 0 && backups.backupCount > 0 && (
-                        <p css={tw`text-sm text-neutral-300 mb-4 sm:mr-6 sm:mb-0`}>
-                            {backups.backupCount} of {backupLimit} backups have been created for this server.
-                        </p>
-                    )}
-                    {backupLimit > 0 && backupLimit > backups.backupCount && (
-                        <CreateBackupButton css={tw`w-full sm:w-auto`} />
-                    )}
+            >
+                <div>
+                    <h1 className={'text-2xl font-semibold tracking-tight text-[#ededed]'}>
+                        {t('server.backups.title', 'Backups')}
+                    </h1>
+                    <p className={'mt-1 text-sm text-[#888888] tabular-nums'}>
+                        {backupLimit === 0
+                            ? t('server.backups.subtitle', 'Create, lock, download, and restore server backups.')
+                            : `${backups.backupCount} / ${backupLimit}`}
+                    </p>
                 </div>
-            </Can>
+                <Can action={'backup.create'}>
+                    {backupLimit > 0 && backupLimit > backups.backupCount && (
+                        <div className={'shrink-0'}>
+                            <CreateBackupButton />
+                        </div>
+                    )}
+                </Can>
+            </div>
+
+            <FlashMessageRender byKey={'backups'} className={'mb-4'} />
+
+            <Pagination data={backups} onPageSelect={setPage}>
+                {({ items }) => (
+                    <div
+                        className={
+                            'bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl divide-y divide-[#1f1f1f] overflow-hidden'
+                        }
+                    >
+                        {!items.length ? (
+                            <div className={'py-12 px-5 text-center text-sm text-[#888888]'}>
+                                {backupLimit === 0
+                                    ? t('server.backups.no_backups', 'No backups have been created for this server.')
+                                    : page > 1
+                                    ? t('common.no_results', 'No results found.')
+                                    : t('server.backups.no_backups', 'No backups have been created for this server.')}
+                            </div>
+                        ) : (
+                            items.map((backup) => <BackupRow key={backup.uuid} backup={backup} />)
+                        )}
+                    </div>
+                )}
+            </Pagination>
         </ServerContentBlock>
     );
 };

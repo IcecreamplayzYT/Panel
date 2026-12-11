@@ -4,9 +4,8 @@ import { ServerContext } from '@/state/server';
 import { Actions, useStoreActions } from 'easy-peasy';
 import { ApplicationStore } from '@/state';
 import { httpErrorToHuman } from '@/api/http';
-import { Button } from '@/components/elements/button/index';
-import { Dialog } from '@/components/elements/dialog';
-import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
+import { AdminButton, AdminConfirmModal } from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
     scheduleId: number;
@@ -14,6 +13,7 @@ interface Props {
 }
 
 export default ({ scheduleId, onDeleted }: Props) => {
+    const { t } = useTranslation('ui');
     const [visible, setVisible] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
@@ -29,7 +29,6 @@ export default ({ scheduleId, onDeleted }: Props) => {
             })
             .catch((error) => {
                 console.error(error);
-
                 addError({ key: 'schedules', message: httpErrorToHuman(error) });
                 setIsLoading(false);
                 setVisible(false);
@@ -38,23 +37,18 @@ export default ({ scheduleId, onDeleted }: Props) => {
 
     return (
         <>
-            <Dialog.Confirm
+            <AdminConfirmModal
                 open={visible}
-                onClose={() => setVisible(false)}
-                title={'Delete Schedule'}
-                confirm={'Delete'}
-                onConfirmed={onDelete}
-            >
-                <SpinnerOverlay visible={isLoading} />
-                All tasks will be removed and any running processes will be terminated.
-            </Dialog.Confirm>
-            <Button.Danger
-                variant={Button.Variants.Secondary}
-                className={'flex-1 sm:flex-none mr-4 border-transparent'}
-                onClick={() => setVisible(true)}
-            >
-                Delete
-            </Button.Danger>
+                onClose={() => !isLoading && setVisible(false)}
+                title={t('server.schedules.delete_schedule', 'Delete Schedule')}
+                description={t('common.confirm_action', 'Are you sure you want to proceed?')}
+                confirmLabel={t('common.delete', 'Delete')}
+                loading={isLoading}
+                onConfirm={onDelete}
+            />
+            <AdminButton variant={'danger'} size={'sm'} onClick={() => setVisible(true)}>
+                {t('common.delete', 'Delete')}
+            </AdminButton>
         </>
     );
 };

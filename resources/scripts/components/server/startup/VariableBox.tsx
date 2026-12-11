@@ -1,18 +1,15 @@
 import React, { memo, useState } from 'react';
 import { ServerEggVariable } from '@/api/server/types';
-import TitledGreyBox from '@/components/elements/TitledGreyBox';
 import { usePermissions } from '@/plugins/usePermissions';
 import InputSpinner from '@/components/elements/InputSpinner';
-import Input from '@/components/elements/Input';
-import Switch from '@/components/elements/Switch';
 import { debounce } from 'debounce';
 import updateStartupVariable from '@/api/server/updateStartupVariable';
 import useFlash from '@/plugins/useFlash';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import getServerStartup from '@/api/swr/getServerStartup';
-import Select from '@/components/elements/Select';
 import isEqual from 'react-fast-compare';
 import { ServerContext } from '@/state/server';
+import { AdminInput, AdminPanel, AdminSelect, AdminSwitch } from '@/components/admin/AdminElements';
 
 interface Props {
     variable: ServerEggVariable;
@@ -56,80 +53,61 @@ const VariableBox = ({ variable }: Props) => {
     );
     const isStringSwitch = variable.rules.some((v) => v === 'string');
     const selectValues = variable.rules.find((v) => v.startsWith('in:'))?.split(',') || [];
+    const isDisabled = !canEdit || !variable.isEditable;
 
     return (
-        <TitledGreyBox
-            title={
-                <p className='text-sm uppercase'>
-                    {!variable.isEditable && (
-                        <span className='bg-neutral-700 text-xs py-1 px-2 rounded-full mr-2 mb-1'>Read Only</span>
-                    )}
-                    {variable.name}
-                </p>
-            }
+        <AdminPanel
+            title={variable.name}
+            description={variable.description}
+            actions={!variable.isEditable ? <span className={'text-sm text-[#888888]'}>Read Only</span> : undefined}
         >
-            <FlashMessageRender byKey={FLASH_KEY} className='mb-2 md:mb-4' />
+            <FlashMessageRender byKey={FLASH_KEY} className={'mb-3'} />
             <InputSpinner visible={loading}>
                 {useSwitch ? (
-                    <>
-                        <Switch
-                            readOnly={!canEdit || !variable.isEditable}
-                            name={variable.envVariable}
-                            defaultChecked={
-                                isStringSwitch ? variable.serverValue === 'true' : variable.serverValue === '1'
-                            }
-                            onChange={() => {
-                                if (canEdit && variable.isEditable) {
-                                    if (isStringSwitch) {
-                                        setVariableValue(variable.serverValue === 'true' ? 'false' : 'true');
-                                    } else {
-                                        setVariableValue(variable.serverValue === '1' ? '0' : '1');
-                                    }
+                    <AdminSwitch
+                        disabled={isDisabled}
+                        checked={isStringSwitch ? variable.serverValue === 'true' : variable.serverValue === '1'}
+                        onChange={(checked) => {
+                            if (!isDisabled) {
+                                if (isStringSwitch) {
+                                    setVariableValue(checked ? 'true' : 'false');
+                                } else {
+                                    setVariableValue(checked ? '1' : '0');
                                 }
-                            }}
-                        />
-                    </>
+                            }
+                        }}
+                        label={variable.envVariable}
+                    />
+                ) : selectValues.length > 0 ? (
+                    <AdminSelect
+                        value={variable.serverValue ?? variable.defaultValue ?? ''}
+                        onValueChange={(val) => setVariableValue(val)}
+                        disabled={isDisabled}
+                    >
+                        {selectValues.map((selectValue) => {
+                            const cleaned = selectValue.replace('in:', '');
+                            return (
+                                <option key={cleaned} value={cleaned}>
+                                    {cleaned}
+                                </option>
+                            );
+                        })}
+                    </AdminSelect>
                 ) : (
-                    <>
-                        {selectValues.length > 0 ? (
-                            <>
-                                <Select
-                                    onChange={(e) => setVariableValue(e.target.value)}
-                                    name={variable.envVariable}
-                                    defaultValue={variable.serverValue ?? variable.defaultValue}
-                                    disabled={!canEdit || !variable.isEditable}
-                                >
-                                    {selectValues.map((selectValue) => (
-                                        <option
-                                            key={selectValue.replace('in:', '')}
-                                            value={selectValue.replace('in:', '')}
-                                        >
-                                            {selectValue.replace('in:', '')}
-                                        </option>
-                                    ))}
-                                </Select>
-                            </>
-                        ) : (
-                            <>
-                                <Input
-                                    onKeyUp={(e) => {
-                                        if (canEdit && variable.isEditable) {
-                                            setVariableValue(e.currentTarget.value);
-                                        }
-                                    }}
-                                    readOnly={!canEdit || !variable.isEditable}
-                                    name={variable.envVariable}
-                                    defaultValue={variable.serverValue ?? ''}
-                                    placeholder={variable.defaultValue}
-                                />
-                            </>
-                        )}
-                    </>
+                    <AdminInput
+                        onKeyUp={(e) => {
+                            if (!isDisabled) {
+                                setVariableValue(e.currentTarget.value);
+                            }
+                        }}
+                        readOnly={isDisabled}
+                        name={variable.envVariable}
+                        defaultValue={variable.serverValue ?? ''}
+                        placeholder={variable.defaultValue}
+                    />
                 )}
             </InputSpinner>
-
-            <p className='mt-1 text-xs text-neutral-300'>{variable.description}</p>
-        </TitledGreyBox>
+        </AdminPanel>
     );
 };
 

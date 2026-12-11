@@ -1,34 +1,7 @@
-import styled from 'styled-components/macro';
-import tw from 'twin.macro';
-import Checkbox from '@/components/elements/Checkbox';
 import React from 'react';
+import classNames from 'classnames';
+import Checkbox from '@/components/elements/Checkbox';
 import { useStoreState } from 'easy-peasy';
-import Label from '@/components/elements/Label';
-
-const Container = styled.label`
-    ${tw`flex items-center border border-transparent rounded md:p-2 transition-colors duration-75`};
-    text-transform: none;
-
-    &:not(.disabled) {
-        ${tw`cursor-pointer`};
-
-        &:hover {
-            ${tw`border-neutral-500 bg-neutral-800`};
-        }
-    }
-
-    &:not(:first-of-type) {
-        ${tw`mt-4 sm:mt-2`};
-    }
-
-    &.disabled {
-        ${tw`opacity-50`};
-
-        & input[type='checkbox']:not(:checked) {
-            ${tw`border-0`};
-        }
-    }
-`;
 
 interface Props {
     permission: string;
@@ -40,25 +13,23 @@ const PermissionRow = ({ permission, disabled }: Props) => {
     const permissions = useStoreState((state) => state.permissions.data);
 
     return (
-        <Container htmlFor={`permission_${permission}`} className={disabled ? 'disabled' : undefined}>
-            <div css={tw`p-2`}>
-                <Checkbox
-                    id={`permission_${permission}`}
-                    name={'permissions'}
-                    value={permission}
-                    css={tw`w-5 h-5 mr-2`}
-                    disabled={disabled}
-                />
+        <label
+            htmlFor={`permission_${permission}`}
+            className={classNames(
+                'flex items-start gap-3 py-2.5 px-2 rounded-lg transition-colors select-none',
+                disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer hover:bg-white/[0.04]'
+            )}
+        >
+            <div className={'pt-0.5'}>
+                <Checkbox id={`permission_${permission}`} name={'permissions'} value={permission} disabled={disabled} />
             </div>
-            <div css={tw`flex-1`}>
-                <Label as={'p'} css={tw`font-medium`}>
-                    {pkey}
-                </Label>
+            <div className={'flex-1 min-w-0'}>
+                <p className={'text-sm font-medium text-[#ededed]'}>{pkey}</p>
                 {permissions[key].keys[pkey].length > 0 && (
-                    <p css={tw`text-xs text-neutral-400 mt-1`}>{permissions[key].keys[pkey]}</p>
+                    <p className={'text-sm text-[#888888] mt-0.5'}>{permissions[key].keys[pkey]}</p>
                 )}
             </div>
-        </Container>
+        </label>
     );
 };
 

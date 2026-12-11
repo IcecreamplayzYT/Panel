@@ -1,4 +1,5 @@
-import React, { memo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import ReactDOM from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faBoxOpen,
@@ -21,41 +22,51 @@ import copyFile from '@/api/server/files/copyFile';
 import Can from '@/components/elements/Can';
 import getFileDownloadUrl from '@/api/server/files/getFileDownloadUrl';
 import useFlash from '@/plugins/useFlash';
-import tw from 'twin.macro';
 import { FileObject } from '@/api/server/files/loadDirectory';
 import useFileManagerSwr from '@/plugins/useFileManagerSwr';
-import DropdownMenu from '@/components/elements/DropdownMenu';
-import styled from 'styled-components/macro';
 import useEventListener from '@/plugins/useEventListener';
 import compressFiles from '@/api/server/files/compressFiles';
 import decompressFiles from '@/api/server/files/decompressFiles';
 import isEqual from 'react-fast-compare';
 import ChmodFileModal from '@/components/server/files/ChmodFileModal';
-import { Dialog } from '@/components/elements/dialog';
+import { AdminConfirmModal } from '@/components/admin/AdminElements';
+import classNames from 'classnames';
+import { useTranslation } from 'react-i18next';
 
 type ModalType = 'rename' | 'move' | 'chmod';
 
-const StyledRow = styled.div<{ $danger?: boolean }>`
-    ${tw`p-2 flex items-center rounded`};
-    ${(props) =>
-        props.$danger ? tw`hover:bg-red-100 hover:text-red-700` : tw`hover:bg-neutral-100 hover:text-neutral-700`};
-`;
-
-interface RowProps extends React.HTMLAttributes<HTMLDivElement> {
+interface MenuActionRowProps {
     icon: IconDefinition;
     title: string;
-    $danger?: boolean;
+    danger?: boolean;
+    onClick: () => void;
 }
 
-const Row = ({ icon, title, ...props }: RowProps) => (
-    <StyledRow {...props}>
-        <FontAwesomeIcon icon={icon} css={tw`text-xs`} fixedWidth />
-        <span css={tw`ml-2`}>{title}</span>
-    </StyledRow>
+const MenuActionRow: React.FC<MenuActionRowProps> = ({ icon, title, danger, onClick }) => (
+    <button
+        type={'button'}
+        onClick={onClick}
+        className={classNames(
+            'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-start transition-colors',
+            danger ? 'text-[#ff6166] hover:bg-[#ff6166]/15' : 'text-white/90 hover:bg-white/10 hover:text-white'
+        )}
+    >
+        <FontAwesomeIcon
+            icon={icon}
+            className={classNames('w-3.5 h-3.5 shrink-0', danger ? 'text-[#ff6166]' : 'text-white/35')}
+            fixedWidth
+        />
+        <span>{title}</span>
+    </button>
 );
 
 const FileDropdownMenu = ({ file }: { file: FileObject }) => {
-    const onClickRef = useRef<DropdownMenu>(null);
+    const { t } = useTranslation('ui');
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+    const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number } | null>(
+        null
+    );
     const [showSpinner, setShowSpinner] = useState(false);
     const [modal, setModal] = useState<ModalType | null>(null);
     const [showConfirmation, setShowConfirmation] = useState(false);
@@ -65,19 +76,67 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
     const { clearAndAddHttpError, clearFlashes } = useFlash();
     const directory = ServerContext.useStoreState((state) => state.files.directory);
 
+    const openAtTrigger = useCallback(() => {
+        const el = triggerRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const isRtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+        const horizontalPos = isRtl
+            ? { left: Math.max(8, rect.left) }
+            : { right: Math.max(8, window.innerWidth - rect.right) };
+
+        if (spaceBelow < 240 && rect.top > spaceBelow) {
+            setMenuPos({
+                bottom: Math.max(8, window.innerHeight - rect.top + 6),
+                ...horizontalPos,
+            });
+        } else {
+            setMenuPos({ top: rect.bottom + 6, ...horizontalPos });
+        }
+    }, []);
+
     useEventListener(`pterodactyl:files:ctx:${file.key}`, (e: CustomEvent) => {
-        if (onClickRef.current) {
-            onClickRef.current.triggerMenu(e.detail);
+        const clientX = typeof e.detail === 'number' ? e.detail : null;
+        if (clientX !== null && triggerRef.current) {
+            const rect = triggerRef.current.getBoundingClientRect();
+            const left = Math.min(clientX, window.innerWidth - 208);
+            const spaceBelow = window.innerHeight - rect.bottom;
+            if (spaceBelow < 240 && rect.top > spaceBelow) {
+                setMenuPos({ bottom: Math.max(8, window.innerHeight - rect.top + 4), left: Math.max(8, left) });
+            } else {
+                setMenuPos({ top: rect.bottom + 4, left: Math.max(8, left) });
+            }
+        } else {
+            openAtTrigger();
         }
     });
 
+    useEffect(() => {
+        if (!menuPos) return;
+        const onPointerDown = (e: MouseEvent) => {
+            const target = e.target as Node;
+            if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+            setMenuPos(null);
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setMenuPos(null);
+        };
+        const onScroll = () => setMenuPos(null);
+
+        window.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('scroll', onScroll, true);
+        return () => {
+            window.removeEventListener('mousedown', onPointerDown);
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('scroll', onScroll, true);
+        };
+    }, [menuPos]);
+
     const doDeletion = () => {
         clearFlashes('files');
-
-        // For UI speed, immediately remove the file from the listing before calling the deletion function.
-        // If the delete actually fails, we'll fetch the current directory contents again automatically.
         mutate((files) => files.filter((f) => f.key !== file.key), false);
-
         deleteFiles(uuid, directory, [file.name]).catch((error) => {
             mutate();
             clearAndAddHttpError({ key: 'files', error });
@@ -87,109 +146,198 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
     const doCopy = () => {
         setShowSpinner(true);
         clearFlashes('files');
-
         copyFile(uuid, join(directory, file.name))
             .then(() => mutate())
             .catch((error) => clearAndAddHttpError({ key: 'files', error }))
-            .then(() => setShowSpinner(false));
+            .finally(() => setShowSpinner(false));
     };
 
     const doDownload = () => {
         setShowSpinner(true);
         clearFlashes('files');
-
         getFileDownloadUrl(uuid, join(directory, file.name))
             .then((url) => {
                 // @ts-expect-error this is valid
                 window.location = url;
             })
             .catch((error) => clearAndAddHttpError({ key: 'files', error }))
-            .then(() => setShowSpinner(false));
+            .finally(() => setShowSpinner(false));
     };
 
     const doArchive = () => {
         setShowSpinner(true);
         clearFlashes('files');
-
         compressFiles(uuid, directory, [file.name])
             .then(() => mutate())
             .catch((error) => clearAndAddHttpError({ key: 'files', error }))
-            .then(() => setShowSpinner(false));
+            .finally(() => setShowSpinner(false));
     };
 
     const doUnarchive = () => {
         setShowSpinner(true);
         clearFlashes('files');
-
         decompressFiles(uuid, directory, file.name)
             .then(() => mutate())
             .catch((error) => clearAndAddHttpError({ key: 'files', error }))
-            .then(() => setShowSpinner(false));
+            .finally(() => setShowSpinner(false));
     };
 
     return (
         <>
-            <Dialog.Confirm
+            <AdminConfirmModal
                 open={showConfirmation}
                 onClose={() => setShowConfirmation(false)}
-                title={`Delete ${file.isFile ? 'File' : 'Directory'}`}
-                confirm={'Delete'}
-                onConfirmed={doDeletion}
+                title={t('server.files.delete_files', 'Delete')}
+                description={`${t('common.confirm_action', 'Are you sure you want to proceed?')} (${file.name})`}
+                confirmLabel={t('common.delete', 'Delete')}
+                onConfirm={() => {
+                    setShowConfirmation(false);
+                    doDeletion();
+                }}
+            />
+
+            {modal === 'chmod' && (
+                <ChmodFileModal
+                    visible
+                    appear
+                    files={[{ file: file.name, mode: file.modeBits }]}
+                    onDismissed={() => setModal(null)}
+                />
+            )}
+            {(modal === 'rename' || modal === 'move') && (
+                <RenameFileModal
+                    visible
+                    appear
+                    files={[file.name]}
+                    useMoveTerminology={modal === 'move'}
+                    onDismissed={() => setModal(null)}
+                />
+            )}
+
+            <SpinnerOverlay visible={showSpinner} fixed size={'large'} />
+
+            <button
+                ref={triggerRef}
+                type={'button'}
+                aria-label={`${t('common.actions', 'Actions')}: ${file.name}`}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (menuPos) {
+                        setMenuPos(null);
+                    } else {
+                        openAtTrigger();
+                    }
+                }}
+                className={
+                    'px-3 py-2 text-[#888888] hover:text-[#ededed] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white rounded-md'
+                }
             >
-                You will not be able to recover the contents of&nbsp;
-                <span className={'font-semibold text-gray-50'}>{file.name}</span> once deleted.
-            </Dialog.Confirm>
-            <DropdownMenu
-                ref={onClickRef}
-                renderToggle={(onClick) => (
-                    <div css={tw`px-4 py-2 hover:text-white`} onClick={onClick}>
-                        <FontAwesomeIcon icon={faEllipsisH} />
-                        {modal ? (
-                            modal === 'chmod' ? (
-                                <ChmodFileModal
-                                    visible
-                                    appear
-                                    files={[{ file: file.name, mode: file.modeBits }]}
-                                    onDismissed={() => setModal(null)}
+                <FontAwesomeIcon icon={faEllipsisH} />
+            </button>
+
+            {menuPos &&
+                typeof document !== 'undefined' &&
+                ReactDOM.createPortal(
+                    <div
+                        ref={menuRef}
+                        style={{
+                            position: 'fixed',
+                            top: menuPos.top,
+                            bottom: menuPos.bottom,
+                            left: menuPos.left,
+                            right: menuPos.right,
+                            zIndex: 80,
+                        }}
+                        className={
+                            'w-48 rounded-xl border border-white/10 bg-[#18181b]/85 backdrop-blur-2xl p-1 shadow-2xl'
+                        }
+                    >
+                        <Can action={'file.update'}>
+                            <MenuActionRow
+                                onClick={() => {
+                                    setMenuPos(null);
+                                    setModal('rename');
+                                }}
+                                icon={faPencilAlt}
+                                title={t('server.files.rename', 'Rename')}
+                            />
+                            <MenuActionRow
+                                onClick={() => {
+                                    setMenuPos(null);
+                                    setModal('move');
+                                }}
+                                icon={faLevelUpAlt}
+                                title={t('server.files.move', 'Move')}
+                            />
+                            <MenuActionRow
+                                onClick={() => {
+                                    setMenuPos(null);
+                                    setModal('chmod');
+                                }}
+                                icon={faFileCode}
+                                title={t('server.files.permissions', 'Permissions')}
+                            />
+                        </Can>
+                        {file.isFile && (
+                            <Can action={'file.create'}>
+                                <MenuActionRow
+                                    onClick={() => {
+                                        setMenuPos(null);
+                                        doCopy();
+                                    }}
+                                    icon={faCopy}
+                                    title={t('server.files.copy', 'Copy')}
                                 />
-                            ) : (
-                                <RenameFileModal
-                                    visible
-                                    appear
-                                    files={[file.name]}
-                                    useMoveTerminology={modal === 'move'}
-                                    onDismissed={() => setModal(null)}
+                            </Can>
+                        )}
+                        {file.isArchiveType() ? (
+                            <Can action={'file.create'}>
+                                <MenuActionRow
+                                    onClick={() => {
+                                        setMenuPos(null);
+                                        doUnarchive();
+                                    }}
+                                    icon={faBoxOpen}
+                                    title={t('server.files.decompress', 'Unarchive')}
                                 />
-                            )
-                        ) : null}
-                        <SpinnerOverlay visible={showSpinner} fixed size={'large'} />
-                    </div>
+                            </Can>
+                        ) : (
+                            <Can action={'file.archive'}>
+                                <MenuActionRow
+                                    onClick={() => {
+                                        setMenuPos(null);
+                                        doArchive();
+                                    }}
+                                    icon={faFileArchive}
+                                    title={t('server.files.compress', 'Archive')}
+                                />
+                            </Can>
+                        )}
+                        {file.isFile && (
+                            <MenuActionRow
+                                onClick={() => {
+                                    setMenuPos(null);
+                                    doDownload();
+                                }}
+                                icon={faFileDownload}
+                                title={t('server.files.download', 'Download')}
+                            />
+                        )}
+                        <Can action={'file.delete'}>
+                            <div className={'my-1 h-px bg-white/[0.06]'} />
+                            <MenuActionRow
+                                onClick={() => {
+                                    setMenuPos(null);
+                                    setShowConfirmation(true);
+                                }}
+                                icon={faTrashAlt}
+                                title={t('server.files.delete_files', 'Delete')}
+                                danger
+                            />
+                        </Can>
+                    </div>,
+                    document.body
                 )}
-            >
-                <Can action={'file.update'}>
-                    <Row onClick={() => setModal('rename')} icon={faPencilAlt} title={'Rename'} />
-                    <Row onClick={() => setModal('move')} icon={faLevelUpAlt} title={'Move'} />
-                    <Row onClick={() => setModal('chmod')} icon={faFileCode} title={'Permissions'} />
-                </Can>
-                {file.isFile && (
-                    <Can action={'file.create'}>
-                        <Row onClick={doCopy} icon={faCopy} title={'Copy'} />
-                    </Can>
-                )}
-                {file.isArchiveType() ? (
-                    <Can action={'file.create'}>
-                        <Row onClick={doUnarchive} icon={faBoxOpen} title={'Unarchive'} />
-                    </Can>
-                ) : (
-                    <Can action={'file.archive'}>
-                        <Row onClick={doArchive} icon={faFileArchive} title={'Archive'} />
-                    </Can>
-                )}
-                {file.isFile && <Row onClick={doDownload} icon={faFileDownload} title={'Download'} />}
-                <Can action={'file.delete'}>
-                    <Row onClick={() => setShowConfirmation(true)} icon={faTrashAlt} title={'Delete'} $danger />
-                </Can>
-            </DropdownMenu>
         </>
     );
 };

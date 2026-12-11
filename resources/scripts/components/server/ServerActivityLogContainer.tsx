@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useActivityLogs } from '@/api/server/activity';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
 import { useFlashKey } from '@/plugins/useFlash';
@@ -7,13 +8,14 @@ import Spinner from '@/components/elements/Spinner';
 import ActivityLogEntry from '@/components/elements/activity/ActivityLogEntry';
 import PaginationFooter from '@/components/elements/table/PaginationFooter';
 import { ActivityLogFilters } from '@/api/account/activity';
-import { Link } from 'react-router-dom';
-import classNames from 'classnames';
-import { styles as btnStyles } from '@/components/elements/button/index';
+import { useHistory } from 'react-router-dom';
 import { XCircleIcon } from '@heroicons/react/solid';
 import useLocationHash from '@/plugins/useLocationHash';
+import { AdminButton } from '@/components/admin/AdminElements';
 
 export default () => {
+    const { t } = useTranslation('ui');
+    const history = useHistory();
     const { hash } = useLocationHash();
     const { clearAndAddHttpError } = useFlashKey('server:activity');
     const [filters, setFilters] = useState<ActivityLogFilters>({ page: 1, sorts: { timestamp: -1 } });
@@ -31,26 +33,52 @@ export default () => {
         clearAndAddHttpError(error);
     }, [error]);
 
+    const hasActiveFilter = Boolean(filters.filters?.event || filters.filters?.ip);
+
     return (
-        <ServerContentBlock title={'Activity Log'}>
-            <FlashMessageRender byKey={'server:activity'} />
-            {(filters.filters?.event || filters.filters?.ip) && (
-                <div className={'flex justify-end mb-2'}>
-                    <Link
-                        to={'#'}
-                        className={classNames(btnStyles.button, btnStyles.text, 'w-full sm:w-auto')}
-                        onClick={() => setFilters((value) => ({ ...value, filters: {} }))}
-                    >
-                        Clear Filters <XCircleIcon className={'w-4 h-4 ml-2'} />
-                    </Link>
+        <ServerContentBlock title={t('server.activity.title', 'Activity')}>
+            <div
+                className={
+                    'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#1f1f1f] pb-5 mb-6'
+                }
+            >
+                <div>
+                    <h1 className={'text-2xl font-semibold tracking-tight text-[#ededed]'}>
+                        {t('server.activity.title', 'Activity')}
+                    </h1>
+                    <p className={'mt-1 text-sm text-[#888888]'}>
+                        {t('server.activity.subtitle', 'Audit log of actions performed on this server.')}
+                    </p>
                 </div>
-            )}
+                {hasActiveFilter && (
+                    <AdminButton
+                        variant={'secondary'}
+                        size={'sm'}
+                        onClick={() => {
+                            setFilters((value) => ({ ...value, filters: {} }));
+                            history.replace({ hash: '' });
+                        }}
+                    >
+                        <span>{t('common.clear', 'Clear')}</span>
+                        <XCircleIcon className={'w-4 h-4'} />
+                    </AdminButton>
+                )}
+            </div>
+
+            <FlashMessageRender byKey={'server:activity'} className={'mb-4'} />
+
             {!data && isValidating ? (
                 <Spinner centered />
             ) : !data?.items.length ? (
-                <p className={'text-sm text-center text-gray-400'}>No activity logs available for this server.</p>
+                <div
+                    className={
+                        'bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl py-12 px-5 text-center text-sm text-[#888888]'
+                    }
+                >
+                    {t('server.activity.no_activity', 'No activity logs found for this server.')}
+                </div>
             ) : (
-                <div className={'bg-gray-700'}>
+                <div className={'bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl overflow-hidden'}>
                     {data?.items.map((activity) => (
                         <ActivityLogEntry key={activity.id} activity={activity}>
                             <span />

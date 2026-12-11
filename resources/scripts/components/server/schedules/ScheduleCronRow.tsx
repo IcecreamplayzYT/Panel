@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Schedule } from '@/api/server/schedules/getServerSchedules';
 import classNames from 'classnames';
 
@@ -7,29 +8,27 @@ interface Props {
     className?: string;
 }
 
-const ScheduleCronRow = ({ cron, className }: Props) => (
-    <div className={classNames('flex', className)}>
-        <div className={'w-1/5 sm:w-auto text-center'}>
-            <p className={'font-medium'}>{cron.minute}</p>
-            <p className={'text-2xs text-neutral-500 uppercase'}>Minute</p>
-        </div>
-        <div className={'w-1/5 sm:w-auto text-center ml-4'}>
-            <p className={'font-medium'}>{cron.hour}</p>
-            <p className={'text-2xs text-neutral-500 uppercase'}>Hour</p>
-        </div>
-        <div className={'w-1/5 sm:w-auto text-center ml-4'}>
-            <p className={'font-medium'}>{cron.dayOfMonth}</p>
-            <p className={'text-2xs text-neutral-500 uppercase'}>Day (Month)</p>
-        </div>
-        <div className={'w-1/5 sm:w-auto text-center ml-4'}>
-            <p className={'font-medium'}>{cron.month}</p>
-            <p className={'text-2xs text-neutral-500 uppercase'}>Month</p>
-        </div>
-        <div className={'w-1/5 sm:w-auto text-center ml-4'}>
-            <p className={'font-medium'}>{cron.dayOfWeek}</p>
-            <p className={'text-2xs text-neutral-500 uppercase'}>Day (Week)</p>
-        </div>
+const CronItem: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+    <div className={'text-center min-w-[3.25rem]'}>
+        <p className={'font-mono text-sm font-medium text-[#ededed] tabular-nums'} dir={'ltr'}>
+            {value}
+        </p>
+        <p className={'text-xs text-[#888888] mt-0.5'}>{label}</p>
     </div>
 );
+
+const ScheduleCronRow = ({ cron, className }: Props) => {
+    const { t } = useTranslation('ui');
+
+    return (
+        <div className={classNames('flex items-center gap-4', className)} dir={'ltr'}>
+            <CronItem label={t('server.schedules.cron_minute', 'Minute')} value={cron.minute} />
+            <CronItem label={t('server.schedules.cron_hour', 'Hour')} value={cron.hour} />
+            <CronItem label={t('server.schedules.cron_day_month', 'Day of Month')} value={cron.dayOfMonth} />
+            <CronItem label={t('server.schedules.cron_month', 'Month')} value={cron.month} />
+            <CronItem label={t('server.schedules.cron_day_week', 'Day of Week')} value={cron.dayOfWeek} />
+        </div>
+    );
+};
 
 export default ScheduleCronRow;

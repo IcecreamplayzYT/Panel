@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Button } from '@/components/elements/button/index';
+import { useTranslation } from 'react-i18next';
 import Can from '@/components/elements/Can';
 import { ServerContext } from '@/state/server';
 import { PowerAction } from '@/components/server/console/ServerConsoleContainer';
-import { Dialog } from '@/components/elements/dialog';
+import { AdminButton, AdminConfirmModal } from '@/components/admin/AdminElements';
 
 interface PowerButtonProps {
     className?: string;
 }
 
 export default ({ className }: PowerButtonProps) => {
+    const { t } = useTranslation('ui');
     const [open, setOpen] = useState(false);
     const status = ServerContext.useStoreState((state) => state.status.value);
     const instance = ServerContext.useStoreState((state) => state.socket.instance);
@@ -17,9 +18,9 @@ export default ({ className }: PowerButtonProps) => {
     const killable = status === 'stopping';
     const onButtonClick = (
         action: PowerAction | 'kill-confirmed',
-        e: React.MouseEvent<HTMLButtonElement, MouseEvent>
+        e?: React.MouseEvent<HTMLButtonElement, MouseEvent>
     ): void => {
-        e.preventDefault();
+        e?.preventDefault();
         if (action === 'kill') {
             return setOpen(true);
         }
@@ -38,38 +39,46 @@ export default ({ className }: PowerButtonProps) => {
 
     return (
         <div className={className}>
-            <Dialog.Confirm
+            <AdminConfirmModal
                 open={open}
-                hideCloseIcon
                 onClose={() => setOpen(false)}
-                title={'Forcibly Stop Process'}
-                confirm={'Continue'}
-                onConfirmed={onButtonClick.bind(this, 'kill-confirmed')}
-            >
-                Forcibly stopping a server can lead to data corruption.
-            </Dialog.Confirm>
+                title={t('server.console.kill', 'Kill')}
+                description={t('common.confirm_action', 'Are you sure you want to proceed?')}
+                confirmLabel={t('server.console.kill', 'Kill')}
+                onConfirm={() => onButtonClick('kill-confirmed')}
+            />
             <Can action={'control.start'}>
-                <Button
-                    className={'flex-1'}
+                <AdminButton
+                    variant={'primary'}
+                    size={'sm'}
+                    className={'flex-1 sm:flex-none'}
                     disabled={status !== 'offline'}
-                    onClick={onButtonClick.bind(this, 'start')}
+                    onClick={(e) => onButtonClick('start', e)}
                 >
-                    Start
-                </Button>
+                    {t('server.console.start', 'Start')}
+                </AdminButton>
             </Can>
             <Can action={'control.restart'}>
-                <Button.Text className={'flex-1'} disabled={!status} onClick={onButtonClick.bind(this, 'restart')}>
-                    Restart
-                </Button.Text>
+                <AdminButton
+                    variant={'secondary'}
+                    size={'sm'}
+                    className={'flex-1 sm:flex-none'}
+                    disabled={!status}
+                    onClick={(e) => onButtonClick('restart', e)}
+                >
+                    {t('server.console.restart', 'Restart')}
+                </AdminButton>
             </Can>
             <Can action={'control.stop'}>
-                <Button.Danger
-                    className={'flex-1'}
+                <AdminButton
+                    variant={'danger'}
+                    size={'sm'}
+                    className={'flex-1 sm:flex-none'}
                     disabled={status === 'offline'}
-                    onClick={onButtonClick.bind(this, killable ? 'kill' : 'stop')}
+                    onClick={(e) => onButtonClick(killable ? 'kill' : 'stop', e)}
                 >
-                    {killable ? 'Kill' : 'Stop'}
-                </Button.Danger>
+                    {killable ? t('server.console.kill', 'Kill') : t('server.console.stop', 'Stop')}
+                </AdminButton>
             </Can>
         </div>
     );

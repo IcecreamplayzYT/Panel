@@ -6,32 +6,35 @@ import Label from '@/components/elements/Label';
 import Input from '@/components/elements/Input';
 
 const ToggleContainer = styled.div`
-    ${tw`relative select-none w-12 leading-normal`};
+    ${tw`relative select-none w-11 leading-normal`};
 
     & > input[type='checkbox'] {
         ${tw`hidden`};
 
         &:checked + label {
-            ${tw`bg-primary-500 border-primary-700 shadow-none`};
+            background-color: rgba(255, 255, 255, 0.28);
+            border-color: rgba(255, 255, 255, 0.3);
         }
 
         &:checked + label:before {
-            right: 0.125rem;
+            transform: translateX(1.25rem);
+            background-color: #ffffff;
         }
     }
 
     & > label {
-        ${tw`mb-0 block overflow-hidden cursor-pointer bg-neutral-400 border border-neutral-700 rounded-full h-6 shadow-inner`};
-        transition: all 75ms linear;
+        ${tw`mb-0 block overflow-hidden cursor-pointer rounded-full h-6 border`};
+        border-color: rgba(255, 255, 255, 0.15);
+        background-color: rgba(255, 255, 255, 0.1);
+        transition: all 150ms ease;
 
         &::before {
-            ${tw`absolute block bg-white border h-5 w-5 rounded-full`};
-            top: 0.125rem;
-            right: calc(50% + 0.125rem);
-            //width: 1.25rem;
-            //height: 1.25rem;
+            ${tw`absolute block rounded-full h-4 w-4`};
+            top: 0.25rem;
+            left: 0.25rem;
+            background-color: rgba(255, 255, 255, 0.75);
             content: '';
-            transition: all 75ms ease-in;
+            transition: transform 150ms ease, background-color 150ms ease;
         }
     }
 `;
@@ -71,7 +74,7 @@ const Switch = ({ name, label, description, defaultChecked, readOnly, onChange, 
                             {label}
                         </Label>
                     )}
-                    {description && <p css={tw`text-neutral-400 text-sm mt-2`}>{description}</p>}
+                    {description && <p css={tw`text-[#888888] text-sm mt-1`}>{description}</p>}
                 </div>
             )}
         </div>

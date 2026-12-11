@@ -1,16 +1,16 @@
 const colors = require('tailwindcss/colors');
 
 const gray = {
-    50: 'hsl(216, 33%, 97%)',
-    100: 'hsl(214, 15%, 91%)',
-    200: 'hsl(210, 16%, 82%)',
-    300: 'hsl(211, 13%, 65%)',
-    400: 'hsl(211, 10%, 53%)',
-    500: 'hsl(211, 12%, 43%)',
-    600: 'hsl(209, 14%, 37%)',
-    700: 'hsl(209, 18%, 30%)',
-    800: 'hsl(209, 20%, 25%)',
-    900: 'hsl(210, 24%, 16%)',
+    50: '#fafafa',
+    100: '#ededed',
+    200: '#d4d4d4',
+    300: '#a1a1a1',
+    400: '#888888',
+    500: '#525252',
+    600: '#262626',
+    700: '#171717',
+    800: '#0a0a0a',
+    900: '#050505',
 };
 
 module.exports = {
@@ -21,9 +21,19 @@ module.exports = {
         extend: {
             fontFamily: {
                 header: ['"IBM Plex Sans"', '"Roboto"', 'system-ui', 'sans-serif'],
+                sans: ['"IBM Plex Sans"', '"Roboto"', 'system-ui', '-apple-system', 'sans-serif'],
             },
             colors: {
-                black: '#131a20',
+                black: '#000000',
+                white: '#ffffff',
+                canvas: '#000000',
+                surface: '#0a0a0a',
+                'surface-elevated': '#111111',
+                'surface-active': '#1a1a1a',
+                hairline: '#1f1f1f',
+                'hairline-strong': '#262626',
+                ink: '#ededed',
+                'ink-muted': '#888888',
                 // "primary" and "neutral" are deprecated, prefer the use of "blue" and "gray"
                 // in new code.
                 primary: colors.blue,
@@ -37,8 +47,8 @@ module.exports = {
             transitionDuration: {
                 250: '250ms',
             },
-            borderColor: theme => ({
-                default: theme('colors.neutral.400', 'currentColor'),
+            borderColor: (theme) => ({
+                default: theme('colors.hairline', '#1f1f1f'),
             }),
         },
     },
@@ -47,5 +57,5 @@ module.exports = {
         require('@tailwindcss/forms')({
             strategy: 'class',
         }),
-    ]
+    ],
 };

@@ -1,12 +1,9 @@
-import React, { useContext, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ServerContext } from '@/state/server';
 import { CloudUploadIcon, XIcon } from '@heroicons/react/solid';
-import asDialog from '@/hoc/asDialog';
-import { Dialog, DialogWrapperContext } from '@/components/elements/dialog';
-import { Button } from '@/components/elements/button/index';
 import Tooltip from '@/components/elements/tooltip/Tooltip';
-import Code from '@/components/elements/Code';
-import { useSignal } from '@preact/signals-react';
+import { AdminButton, AdminModal } from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 const svgProps = {
     cx: 16,
@@ -30,59 +27,25 @@ const Spinner = ({ progress, className }: { progress: number; className?: string
     </svg>
 );
 
-const FileUploadList = () => {
-    const { close } = useContext(DialogWrapperContext);
+export default () => {
+    const { t } = useTranslation('ui');
+    const [open, setOpen] = useState(false);
+
     const cancelFileUpload = ServerContext.useStoreActions((actions) => actions.files.cancelFileUpload);
     const clearFileUploads = ServerContext.useStoreActions((actions) => actions.files.clearFileUploads);
     const uploads = ServerContext.useStoreState((state) =>
         Object.entries(state.files.uploads).sort(([a], [b]) => a.localeCompare(b))
     );
 
-    return (
-        <div className={'space-y-2 mt-6'}>
-            {uploads.map(([name, file]) => (
-                <div key={name} className={'flex items-center space-x-3 bg-gray-700 p-3 rounded'}>
-                    <Tooltip content={`${Math.floor((file.loaded / file.total) * 100)}%`} placement={'left'}>
-                        <div className={'flex-shrink-0'}>
-                            <Spinner progress={(file.loaded / file.total) * 100} className={'w-6 h-6'} />
-                        </div>
-                    </Tooltip>
-                    <Code className={'flex-1 truncate'}>{name}</Code>
-                    <button
-                        onClick={cancelFileUpload.bind(this, name)}
-                        className={'text-gray-500 hover:text-gray-200 transition-colors duration-75'}
-                    >
-                        <XIcon className={'w-5 h-5'} />
-                    </button>
-                </div>
-            ))}
-            <Dialog.Footer>
-                <Button.Danger variant={Button.Variants.Secondary} onClick={() => clearFileUploads()}>
-                    Cancel Uploads
-                </Button.Danger>
-                <Button.Text onClick={close}>Close</Button.Text>
-            </Dialog.Footer>
-        </div>
-    );
-};
-
-const FileUploadListDialog = asDialog({
-    title: 'File Uploads',
-    description: 'The following files are being uploaded to your server.',
-})(FileUploadList);
-
-export default () => {
-    const open = useSignal(false);
-
-    const count = ServerContext.useStoreState((state) => Object.keys(state.files.uploads).length);
-    const progress = ServerContext.useStoreState((state) => ({
-        uploaded: Object.values(state.files.uploads).reduce((count, file) => count + file.loaded, 0),
-        total: Object.values(state.files.uploads).reduce((count, file) => count + file.total, 0),
-    }));
+    const count = uploads.length;
+    const progress = {
+        uploaded: uploads.reduce((acc, [, file]) => acc + file.loaded, 0),
+        total: uploads.reduce((acc, [, file]) => acc + file.total, 0),
+    };
 
     useEffect(() => {
         if (count === 0) {
-            open.value = false;
+            setOpen(false);
         }
     }, [count]);
 
@@ -91,15 +54,69 @@ export default () => {
             {count > 0 && (
                 <Tooltip content={`${count} files are uploading, click to view`}>
                     <button
-                        className={'flex items-center justify-center w-10 h-10'}
-                        onClick={() => (open.value = true)}
+                        type={'button'}
+                        className={
+                            'relative flex items-center justify-center w-9 h-9 rounded-md border border-[#262626] bg-[#0a0a0a] hover:bg-[#141414] text-[#ededed] transition-colors'
+                        }
+                        onClick={() => setOpen(true)}
                     >
-                        <Spinner progress={(progress.uploaded / progress.total) * 100} className={'w-8 h-8'} />
-                        <CloudUploadIcon className={'h-3 absolute mx-auto animate-pulse'} />
+                        <Spinner
+                            progress={progress.total > 0 ? (progress.uploaded / progress.total) * 100 : 0}
+                            className={'w-6 h-6'}
+                        />
+                        <CloudUploadIcon className={'h-3 w-3 absolute'} />
                     </button>
                 </Tooltip>
             )}
-            <FileUploadListDialog open={open.value} onClose={() => (open.value = false)} />
+
+            <AdminModal
+                open={open}
+                onClose={() => setOpen(false)}
+                title={t('server.files.upload', 'Upload')}
+                size={'md'}
+                footer={
+                    <>
+                        <AdminButton variant={'danger'} size={'sm'} onClick={() => clearFileUploads()}>
+                            {t('common.clear', 'Clear')}
+                        </AdminButton>
+                        <AdminButton variant={'secondary'} size={'sm'} onClick={() => setOpen(false)}>
+                            {t('common.close', 'Close')}
+                        </AdminButton>
+                    </>
+                }
+            >
+                <div className={'space-y-2'}>
+                    {uploads.map(([name, file]) => {
+                        const pct = file.total > 0 ? Math.floor((file.loaded / file.total) * 100) : 0;
+                        return (
+                            <div
+                                key={name}
+                                className={
+                                    'flex items-center gap-3 bg-[#0a0a0a] border border-[#1f1f1f] px-3 py-2.5 rounded-lg'
+                                }
+                            >
+                                <Tooltip content={`${pct}%`} placement={'left'}>
+                                    <div className={'flex-shrink-0'}>
+                                        <Spinner progress={pct} className={'w-5 h-5'} />
+                                    </div>
+                                </Tooltip>
+                                <code className={'flex-1 truncate font-mono text-sm text-[#ededed]'} dir={'ltr'}>
+                                    {name}
+                                </code>
+                                <span className={'text-xs text-[#888888] tabular-nums'}>{pct}%</span>
+                                <button
+                                    type={'button'}
+                                    onClick={() => cancelFileUpload(name)}
+                                    aria-label={`${t('common.cancel', 'Cancel')} ${name}`}
+                                    className={'text-[#888888] hover:text-[#ededed] transition-colors'}
+                                >
+                                    <XIcon className={'w-4 h-4'} />
+                                </button>
+                            </div>
+                        );
+                    })}
+                </div>
+            </AdminModal>
         </>
     );
 };

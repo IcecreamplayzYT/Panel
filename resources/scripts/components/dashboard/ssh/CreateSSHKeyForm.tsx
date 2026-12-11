@@ -1,25 +1,18 @@
 import React from 'react';
-import { Field, Form, Formik, FormikHelpers } from 'formik';
+import { useTranslation } from 'react-i18next';
+import { Field, FieldProps, Form, Formik, FormikHelpers } from 'formik';
 import { object, string } from 'yup';
-import FormikFieldWrapper from '@/components/elements/FormikFieldWrapper';
-import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
-import tw from 'twin.macro';
-import Button from '@/components/elements/Button';
-import Input, { Textarea } from '@/components/elements/Input';
-import styled from 'styled-components/macro';
 import { useFlashKey } from '@/plugins/useFlash';
 import { createSSHKey, useSSHKeys } from '@/api/account/ssh-keys';
+import { AdminButton, AdminField, AdminInput, AdminTextarea } from '@/components/admin/AdminElements';
 
 interface Values {
     name: string;
     publicKey: string;
 }
 
-const CustomTextarea = styled(Textarea)`
-    ${tw`h-32`}
-`;
-
 export default () => {
+    const { t } = useTranslation('ui');
     const { clearAndAddHttpError } = useFlashKey('account');
     const { mutate } = useSSHKeys();
 
@@ -36,34 +29,59 @@ export default () => {
     };
 
     return (
-        <>
-            <Formik
-                onSubmit={submit}
-                initialValues={{ name: '', publicKey: '' }}
-                validationSchema={object().shape({
-                    name: string().required(),
-                    publicKey: string().required(),
-                })}
-            >
-                {({ isSubmitting }) => (
-                    <Form>
-                        <SpinnerOverlay visible={isSubmitting} />
-                        <FormikFieldWrapper label={'SSH Key Name'} name={'name'} css={tw`mb-6`}>
-                            <Field name={'name'} as={Input} />
-                        </FormikFieldWrapper>
-                        <FormikFieldWrapper
-                            label={'Public Key'}
-                            name={'publicKey'}
-                            description={'Enter your public SSH key.'}
-                        >
-                            <Field name={'publicKey'} as={CustomTextarea} />
-                        </FormikFieldWrapper>
-                        <div css={tw`flex justify-end mt-6`}>
-                            <Button>Save</Button>
-                        </div>
-                    </Form>
-                )}
-            </Formik>
-        </>
+        <Formik
+            onSubmit={submit}
+            initialValues={{ name: '', publicKey: '' }}
+            validationSchema={object().shape({
+                name: string().required('An SSH key name is required.'),
+                publicKey: string().required('Please enter your public SSH key.'),
+            })}
+        >
+            {({ isSubmitting }) => (
+                <Form className={'space-y-4'}>
+                    <Field name={'name'}>
+                        {({ field, meta }: FieldProps) => (
+                            <AdminField
+                                label={t('account.key_name')}
+                                htmlFor={'ssh-key-name'}
+                                error={meta.touched && meta.error ? meta.error : undefined}
+                            >
+                                <AdminInput
+                                    id={'ssh-key-name'}
+                                    hasError={Boolean(meta.touched && meta.error)}
+                                    {...field}
+                                />
+                            </AdminField>
+                        )}
+                    </Field>
+
+                    <Field name={'publicKey'}>
+                        {({ field, meta }: FieldProps) => (
+                            <AdminField
+                                label={t('account.public_key')}
+                                htmlFor={'ssh-public-key'}
+                                error={meta.touched && meta.error ? meta.error : undefined}
+                            >
+                                <AdminTextarea
+                                    id={'ssh-public-key'}
+                                    rows={5}
+                                    dir={'ltr'}
+                                    placeholder={'ssh-ed25519 AAAAC3...'}
+                                    className={'font-mono text-xs'}
+                                    hasError={Boolean(meta.touched && meta.error)}
+                                    {...field}
+                                />
+                            </AdminField>
+                        )}
+                    </Field>
+
+                    <div className={'flex justify-end pt-2'}>
+                        <AdminButton type={'submit'} loading={isSubmitting} disabled={isSubmitting}>
+                            {t('common.save')}
+                        </AdminButton>
+                    </div>
+                </Form>
+            )}
+        </Formik>
     );
 };

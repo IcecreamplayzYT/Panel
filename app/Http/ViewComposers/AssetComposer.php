@@ -3,10 +3,13 @@
 namespace Pterodactyl\Http\ViewComposers;
 
 use Illuminate\View\View;
+use Pterodactyl\Traits\Helpers\AvailableLanguages;
 use Pterodactyl\Services\Helpers\AssetHashService;
 
 class AssetComposer
 {
+    use AvailableLanguages;
+
     /**
      * AssetComposer constructor.
      */
@@ -19,10 +22,14 @@ class AssetComposer
      */
     public function compose(View $view): void
     {
+        $locale = app()->getLocale() ?: (config('app.locale') ?? 'en');
+
         $view->with('asset', $this->assetHashService);
         $view->with('siteConfiguration', [
             'name' => config('app.name') ?? 'Pterodactyl',
-            'locale' => config('app.locale') ?? 'en',
+            'locale' => $locale,
+            'rtl' => self::isRtlLocale($locale),
+            'languages' => $this->getAvailableLanguageOptions(),
             'recaptcha' => [
                 'enabled' => config('recaptcha.enabled', false),
                 'siteKey' => config('recaptcha.website_key') ?? '',

@@ -4,9 +4,12 @@ namespace Pterodactyl\Http\Middleware;
 
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Application;
+use Pterodactyl\Traits\Helpers\AvailableLanguages;
 
 class LanguageMiddleware
 {
+    use AvailableLanguages;
+
     /**
      * LanguageMiddleware constructor.
      */
@@ -19,7 +22,16 @@ class LanguageMiddleware
      */
     public function handle(Request $request, \Closure $next): mixed
     {
-        $this->app->setLocale($request->user()->language ?? config('app.locale', 'en'));
+        $locale = $request->user()?->language
+            ?? $request->cookie('nd_locale')
+            ?? config('app.locale', 'en');
+
+        $available = array_keys($this->getAvailableLanguages());
+        if (!in_array($locale, $available, true)) {
+            $locale = config('app.locale', 'en');
+        }
+
+        $this->app->setLocale($locale);
 
         return $next($request);
     }

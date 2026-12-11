@@ -3,13 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import requestPasswordResetEmail from '@/api/auth/requestPasswordResetEmail';
 import { httpErrorToHuman } from '@/api/http';
-import LoginFormContainer from '@/components/auth/LoginFormContainer';
+import LoginFormContainer, { AuthField, AuthSubmitButton } from '@/components/auth/LoginFormContainer';
 import { useStoreState } from 'easy-peasy';
-import Field from '@/components/elements/Field';
+import { useTranslation } from 'react-i18next';
 import { Formik, FormikHelpers } from 'formik';
 import { object, string } from 'yup';
-import tw from 'twin.macro';
-import Button from '@/components/elements/Button';
 import Reaptcha from 'reaptcha';
 import useFlash from '@/plugins/useFlash';
 
@@ -18,6 +16,7 @@ interface Values {
 }
 
 export default () => {
+    const { t } = useTranslation('ui');
     const ref = useRef<Reaptcha>(null);
     const [token, setToken] = useState('');
 
@@ -31,8 +30,6 @@ export default () => {
     const handleSubmission = ({ email }: Values, { setSubmitting, resetForm }: FormikHelpers<Values>) => {
         clearFlashes();
 
-        // If there is no token in the state yet, request the token and then abort this submit request
-        // since it will be re-submitted when the recaptcha data is returned by the component.
         if (recaptchaEnabled && !token) {
             ref.current!.execute().catch((error) => {
                 console.error(error);
@@ -72,20 +69,25 @@ export default () => {
             })}
         >
             {({ isSubmitting, setSubmitting, submitForm }) => (
-                <LoginFormContainer title={'Request Password Reset'} css={tw`w-full flex`}>
-                    <Field
-                        light
-                        label={'Email'}
-                        description={
-                            'Enter your account email address to receive instructions on resetting your password.'
-                        }
+                <LoginFormContainer
+                    title={t('auth.forgot_password_title')}
+                    subtitle={t('auth.forgot_password_subtitle')}
+                >
+                    <AuthField
+                        label={t('auth.email_address')}
                         name={'email'}
                         type={'email'}
+                        placeholder={'name@domain.com'}
+                        autoComplete={'email'}
+                        dir={'ltr'}
+                        spellCheck={false}
+                        autoFocus
+                        disabled={isSubmitting}
                     />
-                    <div css={tw`mt-6`}>
-                        <Button type={'submit'} size={'xlarge'} disabled={isSubmitting} isLoading={isSubmitting}>
-                            Send Email
-                        </Button>
+                    <div className={'pt-1'}>
+                        <AuthSubmitButton disabled={isSubmitting} isLoading={isSubmitting}>
+                            {t('auth.send_reset_email')}
+                        </AuthSubmitButton>
                     </div>
                     {recaptchaEnabled && (
                         <Reaptcha
@@ -102,12 +104,12 @@ export default () => {
                             }}
                         />
                     )}
-                    <div css={tw`mt-6 text-center`}>
+                    <div className={'pt-2 text-center'}>
                         <Link
                             to={'/auth/login'}
-                            css={tw`text-xs text-neutral-500 tracking-wide uppercase no-underline hover:text-neutral-700`}
+                            className={'text-xs text-[#888888] hover:text-[#ededed] no-underline transition-colors'}
                         >
-                            Return to Login
+                            {t('auth.back_to_login')}
                         </Link>
                     </div>
                 </LoginFormContainer>

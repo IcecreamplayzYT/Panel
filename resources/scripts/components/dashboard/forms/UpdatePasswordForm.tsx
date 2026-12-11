@@ -1,14 +1,12 @@
 import React from 'react';
 import { Actions, State, useStoreActions, useStoreState } from 'easy-peasy';
-import { Form, Formik, FormikHelpers } from 'formik';
-import Field from '@/components/elements/Field';
+import { useTranslation } from 'react-i18next';
+import { Field, FieldProps, Form, Formik, FormikHelpers } from 'formik';
 import * as Yup from 'yup';
-import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
 import updateAccountPassword from '@/api/account/updateAccountPassword';
 import { httpErrorToHuman } from '@/api/http';
 import { ApplicationStore } from '@/state';
-import tw from 'twin.macro';
-import { Button } from '@/components/elements/button/index';
+import { AdminButton, AdminField, AdminInput } from '@/components/admin/AdminElements';
 
 interface Values {
     current: string;
@@ -18,7 +16,7 @@ interface Values {
 
 const schema = Yup.object().shape({
     current: Yup.string().min(1).required('You must provide your current password.'),
-    password: Yup.string().min(8).required(),
+    password: Yup.string().min(8).required('A new password of at least 8 characters is required.'),
     confirmPassword: Yup.string().test(
         'password',
         'Password confirmation does not match the password you entered.',
@@ -29,6 +27,7 @@ const schema = Yup.object().shape({
 });
 
 export default () => {
+    const { t } = useTranslation('ui');
     const user = useStoreState((state: State<ApplicationStore>) => state.user.data);
     const { clearFlashes, addFlash } = useStoreActions((actions: Actions<ApplicationStore>) => actions.flashes);
 
@@ -47,7 +46,7 @@ export default () => {
                 addFlash({
                     key: 'account:password',
                     type: 'error',
-                    title: 'Error',
+                    title: t('common.error'),
                     message: httpErrorToHuman(error),
                 })
             )
@@ -55,48 +54,77 @@ export default () => {
     };
 
     return (
-        <React.Fragment>
-            <Formik
-                onSubmit={submit}
-                validationSchema={schema}
-                initialValues={{ current: '', password: '', confirmPassword: '' }}
-            >
-                {({ isSubmitting, isValid }) => (
-                    <React.Fragment>
-                        <SpinnerOverlay size={'large'} visible={isSubmitting} />
-                        <Form css={tw`m-0`}>
-                            <Field
-                                id={'current_password'}
-                                type={'password'}
-                                name={'current'}
-                                label={'Current Password'}
-                            />
-                            <div css={tw`mt-6`}>
-                                <Field
+        <Formik
+            onSubmit={submit}
+            validationSchema={schema}
+            initialValues={{ current: '', password: '', confirmPassword: '' }}
+        >
+            {({ isSubmitting, isValid }) => (
+                <Form className={'space-y-4'}>
+                    <Field name={'current'}>
+                        {({ field, meta }: FieldProps) => (
+                            <AdminField
+                                label={t('account.current_password')}
+                                htmlFor={'current_password'}
+                                error={meta.touched && meta.error ? meta.error : undefined}
+                            >
+                                <AdminInput
+                                    id={'current_password'}
+                                    type={'password'}
+                                    dir={'ltr'}
+                                    autoComplete={'current-password'}
+                                    hasError={Boolean(meta.touched && meta.error)}
+                                    {...field}
+                                />
+                            </AdminField>
+                        )}
+                    </Field>
+
+                    <Field name={'password'}>
+                        {({ field, meta }: FieldProps) => (
+                            <AdminField
+                                label={t('account.new_password')}
+                                htmlFor={'new_password'}
+                                error={meta.touched && meta.error ? meta.error : undefined}
+                            >
+                                <AdminInput
                                     id={'new_password'}
                                     type={'password'}
-                                    name={'password'}
-                                    label={'New Password'}
-                                    description={
-                                        'Your new password should be at least 8 characters in length and unique to this website.'
-                                    }
+                                    dir={'ltr'}
+                                    autoComplete={'new-password'}
+                                    hasError={Boolean(meta.touched && meta.error)}
+                                    {...field}
                                 />
-                            </div>
-                            <div css={tw`mt-6`}>
-                                <Field
+                            </AdminField>
+                        )}
+                    </Field>
+
+                    <Field name={'confirmPassword'}>
+                        {({ field, meta }: FieldProps) => (
+                            <AdminField
+                                label={t('account.confirm_new_password')}
+                                htmlFor={'confirm_new_password'}
+                                error={meta.touched && meta.error ? meta.error : undefined}
+                            >
+                                <AdminInput
                                     id={'confirm_new_password'}
                                     type={'password'}
-                                    name={'confirmPassword'}
-                                    label={'Confirm New Password'}
+                                    dir={'ltr'}
+                                    autoComplete={'new-password'}
+                                    hasError={Boolean(meta.touched && meta.error)}
+                                    {...field}
                                 />
-                            </div>
-                            <div css={tw`mt-6`}>
-                                <Button disabled={isSubmitting || !isValid}>Update Password</Button>
-                            </div>
-                        </Form>
-                    </React.Fragment>
-                )}
-            </Formik>
-        </React.Fragment>
+                            </AdminField>
+                        )}
+                    </Field>
+
+                    <div className={'pt-2'}>
+                        <AdminButton type={'submit'} loading={isSubmitting} disabled={isSubmitting || !isValid}>
+                            {t('account.update_password')}
+                        </AdminButton>
+                    </div>
+                </Form>
+            )}
+        </Formik>
     );
 };

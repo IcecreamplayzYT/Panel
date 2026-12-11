@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import EditSubuserModal from '@/components/server/users/EditSubuserModal';
-import { Button } from '@/components/elements/button/index';
+import { AdminButton } from '@/components/admin/AdminElements';
 
 export default () => {
+    const { t } = useTranslation('ui');
     const [visible, setVisible] = useState(false);
 
     return (
         <>
             <EditSubuserModal visible={visible} onModalDismissed={() => setVisible(false)} />
-            <Button onClick={() => setVisible(true)}>New User</Button>
+            <AdminButton variant={'primary'} size={'sm'} onClick={() => setVisible(true)}>
+                {t('server.users.invite_user', 'New User')}
+            </AdminButton>
         </>
     );
 };

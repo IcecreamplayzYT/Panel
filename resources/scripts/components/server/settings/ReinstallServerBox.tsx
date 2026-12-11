@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ServerContext } from '@/state/server';
-import TitledGreyBox from '@/components/elements/TitledGreyBox';
 import reinstallServer from '@/api/server/reinstallServer';
 import { Actions, useStoreActions } from 'easy-peasy';
 import { ApplicationStore } from '@/state';
 import { httpErrorToHuman } from '@/api/http';
-import tw from 'twin.macro';
-import { Button } from '@/components/elements/button/index';
 import { Dialog } from '@/components/elements/dialog';
+import { AdminButton, AdminPanel } from '@/components/admin/AdminElements';
 
 export default () => {
+    const { t } = useTranslation('ui');
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const skipScripts = ServerContext.useStoreState((state) => state.server.data!.skipScripts);
     const [modalVisible, setModalVisible] = useState(false);
@@ -39,40 +39,44 @@ export default () => {
 
     if (skipScripts) {
         return (
-            <TitledGreyBox title={'Reinstall Server'}>
-                <p css={tw`text-sm`}>
+            <AdminPanel title={t('server.settings.reinstall_server', 'Reinstall Server')}>
+                <p className={'text-sm text-[#888888] leading-relaxed'}>
                     Reinstalling this server has been disabled because it is configured to skip its egg&apos;s install
-                    script. If you would like to reinstall this server, contact a server administrator.
+                    script.
                 </p>
-            </TitledGreyBox>
+            </AdminPanel>
         );
     }
 
     return (
-        <TitledGreyBox title={'Reinstall Server'} css={tw`relative`}>
+        <AdminPanel
+            title={t('server.settings.reinstall_server', 'Reinstall Server')}
+            footer={
+                <div className={'flex justify-end w-full'}>
+                    <AdminButton variant={'danger'} size={'sm'} onClick={() => setModalVisible(true)}>
+                        {t('server.settings.reinstall_server', 'Reinstall Server')}
+                    </AdminButton>
+                </div>
+            }
+        >
             <Dialog.Confirm
                 open={modalVisible}
-                title={'Confirm server reinstallation'}
-                confirm={'Yes, reinstall server'}
+                title={t('server.settings.reinstall_server', 'Reinstall Server')}
+                confirm={t('common.confirm', 'Confirm')}
                 onClose={() => setModalVisible(false)}
                 onConfirmed={reinstall}
             >
-                Your server will be stopped and some files may be deleted or modified during this process, are you sure
-                you wish to continue?
+                {t(
+                    'server.settings.reinstall_confirm',
+                    'Reinstalling will stop the server and re-run its installation script. Some files may be overwritten.'
+                )}
             </Dialog.Confirm>
-            <p css={tw`text-sm`}>
-                Reinstalling your server will stop it, and then re-run the installation script that initially set it
-                up.&nbsp;
-                <strong css={tw`font-medium`}>
-                    Some files may be deleted or modified during this process, please back up your data before
-                    continuing.
-                </strong>
+            <p className={'text-sm text-[#888888] leading-relaxed'}>
+                {t(
+                    'server.settings.reinstall_confirm',
+                    'Reinstalling will stop the server and re-run its installation script. Some files may be overwritten.'
+                )}
             </p>
-            <div css={tw`mt-6 text-right`}>
-                <Button.Danger variant={Button.Variants.Secondary} onClick={() => setModalVisible(true)}>
-                    Reinstall Server
-                </Button.Danger>
-            </div>
-        </TitledGreyBox>
+        </AdminPanel>
     );
 };

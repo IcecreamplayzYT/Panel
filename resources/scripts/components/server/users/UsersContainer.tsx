@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ServerContext } from '@/state/server';
 import { Actions, useStoreActions, useStoreState } from 'easy-peasy';
 import { ApplicationStore } from '@/state';
@@ -10,9 +11,9 @@ import getServerSubusers from '@/api/server/users/getServerSubusers';
 import { httpErrorToHuman } from '@/api/http';
 import Can from '@/components/elements/Can';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
-import tw from 'twin.macro';
 
 export default () => {
+    const { t } = useTranslation('ui');
     const [loading, setLoading] = useState(true);
 
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
@@ -48,18 +49,40 @@ export default () => {
     }
 
     return (
-        <ServerContentBlock title={'Users'}>
-            <FlashMessageRender byKey={'users'} css={tw`mb-4`} />
-            {!subusers.length ? (
-                <p css={tw`text-center text-sm text-neutral-300`}>It looks like you don&apos;t have any subusers.</p>
-            ) : (
-                subusers.map((subuser) => <UserRow key={subuser.uuid} subuser={subuser} />)
-            )}
-            <Can action={'user.create'}>
-                <div css={tw`flex justify-end mt-6`}>
-                    <AddSubuserButton />
+        <ServerContentBlock title={t('server.users.title', 'Users')}>
+            <div
+                className={
+                    'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#1f1f1f] pb-5 mb-6'
+                }
+            >
+                <div>
+                    <h1 className={'text-2xl font-semibold tracking-tight text-[#ededed]'}>
+                        {t('server.users.title', 'Users')}
+                    </h1>
+                    <p className={'mt-1 text-sm text-[#888888]'}>
+                        {t('server.users.subtitle', 'Invite subusers and configure granular server permissions.')}
+                    </p>
                 </div>
-            </Can>
+                <Can action={'user.create'}>
+                    <div className={'shrink-0'}>
+                        <AddSubuserButton />
+                    </div>
+                </Can>
+            </div>
+
+            <FlashMessageRender byKey={'users'} className={'mb-4'} />
+
+            <div
+                className={'bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl divide-y divide-[#1f1f1f] overflow-hidden'}
+            >
+                {!subusers.length ? (
+                    <div className={'py-12 px-5 text-center text-sm text-[#888888]'}>
+                        {t('server.users.no_users', 'No additional users have access to this server.')}
+                    </div>
+                ) : (
+                    subusers.map((subuser) => <UserRow key={subuser.uuid} subuser={subuser} />)
+                )}
+            </div>
         </ServerContentBlock>
     );
 };

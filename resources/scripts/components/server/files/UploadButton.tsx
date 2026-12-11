@@ -1,9 +1,6 @@
 import axios, { AxiosProgressEvent } from 'axios';
 import getFileUploadUrl from '@/api/server/files/getFileUploadUrl';
-import tw from 'twin.macro';
-import { Button } from '@/components/elements/button/index';
 import React, { useEffect, useRef } from 'react';
-import { ModalMask } from '@/components/elements/Modal';
 import Fade from '@/components/elements/Fade';
 import useEventListener from '@/plugins/useEventListener';
 import { useFlashKey } from '@/plugins/useFlash';
@@ -13,6 +10,8 @@ import { WithClassname } from '@/components/types';
 import Portal from '@/components/elements/Portal';
 import { CloudUploadIcon } from '@heroicons/react/outline';
 import { useSignal } from '@preact/signals-react';
+import { AdminButton } from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 function isFileOrDirectory(event: DragEvent): boolean {
     if (!event.dataTransfer?.types) {
@@ -23,6 +22,7 @@ function isFileOrDirectory(event: DragEvent): boolean {
 }
 
 export default ({ className }: WithClassname) => {
+    const { t } = useTranslation('ui');
     const fileUploadInput = useRef<HTMLInputElement>(null);
 
     const visible = useSignal(false);
@@ -104,7 +104,10 @@ export default ({ className }: WithClassname) => {
         <>
             <Portal>
                 <Fade appear in={visible.value} timeout={75} key={'upload_modal_mask'} unmountOnExit>
-                    <ModalMask
+                    <div
+                        className={
+                            'fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-6'
+                        }
                         onClick={() => (visible.value = false)}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => {
@@ -117,25 +120,21 @@ export default ({ className }: WithClassname) => {
                             onFileSubmission(e.dataTransfer.files);
                         }}
                     >
-                        <div className={'w-full flex items-center justify-center pointer-events-none'}>
-                            <div
-                                className={
-                                    'flex items-center space-x-4 bg-black w-full ring-4 ring-blue-200 ring-opacity-60 rounded p-6 mx-10 max-w-sm'
-                                }
-                            >
-                                <CloudUploadIcon className={'w-10 h-10 flex-shrink-0'} />
-                                <p className={'font-header flex-1 text-lg text-neutral-100 text-center'}>
-                                    Drag and drop files to upload.
-                                </p>
-                            </div>
+                        <div
+                            className={
+                                'flex items-center gap-4 bg-[#121215]/90 backdrop-blur-2xl border border-white/15 rounded-xl p-6 max-w-sm w-full shadow-2xl pointer-events-none'
+                            }
+                        >
+                            <CloudUploadIcon className={'w-9 h-9 text-[#ededed] flex-shrink-0'} />
+                            <p className={'text-base font-medium text-[#ededed]'}>Drag and drop files to upload.</p>
                         </div>
-                    </ModalMask>
+                    </div>
                 </Fade>
             </Portal>
             <input
                 type={'file'}
                 ref={fileUploadInput}
-                css={tw`hidden`}
+                className={'hidden'}
                 onChange={(e) => {
                     if (!e.currentTarget.files) return;
 
@@ -146,9 +145,14 @@ export default ({ className }: WithClassname) => {
                 }}
                 multiple
             />
-            <Button className={className} onClick={() => fileUploadInput.current && fileUploadInput.current.click()}>
-                Upload
-            </Button>
+            <AdminButton
+                variant={'secondary'}
+                size={'sm'}
+                className={className}
+                onClick={() => fileUploadInput.current && fileUploadInput.current.click()}
+            >
+                {t('server.files.upload', 'Upload')}
+            </AdminButton>
         </>
     );
 };

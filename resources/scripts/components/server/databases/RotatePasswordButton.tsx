@@ -5,10 +5,11 @@ import { ApplicationStore } from '@/state';
 import { ServerContext } from '@/state/server';
 import { ServerDatabase } from '@/api/server/databases/getServerDatabases';
 import { httpErrorToHuman } from '@/api/http';
-import Button from '@/components/elements/Button';
-import tw from 'twin.macro';
+import { AdminButton } from '@/components/admin/AdminElements';
+import { useTranslation } from 'react-i18next';
 
 export default ({ databaseId, onUpdate }: { databaseId: string; onUpdate: (database: ServerDatabase) => void }) => {
+    const { t } = useTranslation('ui');
     const [loading, setLoading] = useState(false);
     const { addFlash, clearFlashes } = useStoreActions((actions: Actions<ApplicationStore>) => actions.flashes);
     const server = ServerContext.useStoreState((state) => state.server.data!);
@@ -32,12 +33,12 @@ export default ({ databaseId, onUpdate }: { databaseId: string; onUpdate: (datab
                     key: 'database-connection-modal',
                 });
             })
-            .then(() => setLoading(false));
+            .finally(() => setLoading(false));
     };
 
     return (
-        <Button isSecondary color={'primary'} css={tw`mr-2`} onClick={rotate} isLoading={loading}>
-            Rotate Password
-        </Button>
+        <AdminButton variant={'secondary'} size={'sm'} onClick={rotate} loading={loading}>
+            {t('server.databases.rotate_password', 'Rotate Password')}
+        </AdminButton>
     );
 };

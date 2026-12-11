@@ -4,11 +4,13 @@ namespace Pterodactyl\Http\Controllers\Api\Client;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Http\JsonResponse;
 use Pterodactyl\Facades\Activity;
 use Illuminate\Support\Facades\RateLimiter;
 use Pterodactyl\Services\Users\UserUpdateService;
+use Pterodactyl\Traits\Helpers\AvailableLanguages;
 use Pterodactyl\Transformers\Api\Client\AccountTransformer;
 use Pterodactyl\Http\Requests\Api\Client\Account\UpdateEmailRequest;
 use Pterodactyl\Http\Requests\Api\Client\Account\UpdatePasswordRequest;
@@ -16,6 +18,8 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 class AccountController extends ClientApiController
 {
+    use AvailableLanguages;
+
     /**
      * The number of seconds that must elapse before the email change throttle resets.
      */
@@ -88,5 +92,23 @@ class AccountController extends ClientApiController
         }
 
         return new JsonResponse([], Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * Update the authenticated user's preferred panel language.
+     */
+    public function updateLanguage(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'language' => ['required', 'string', Rule::in(array_keys($this->getAvailableLanguages()))],
+        ]);
+
+        $language = $validated['language'];
+        $request->user()->forceFill(['language' => $language])->save();
+
+        return (new JsonResponse([
+            'language' => $language,
+            'rtl' => self::isRtlLocale($language),
+        ]))->withCookie(cookie('nd_locale', $language, 60 * 24 * 365, '/', null, false, false));
     }
 }

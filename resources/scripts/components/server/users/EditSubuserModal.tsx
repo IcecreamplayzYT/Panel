@@ -11,12 +11,11 @@ import FlashMessageRender from '@/components/FlashMessageRender';
 import Can from '@/components/elements/Can';
 import { usePermissions } from '@/plugins/usePermissions';
 import { useDeepCompareMemo } from '@/plugins/useDeepCompareMemo';
-import tw from 'twin.macro';
-import Button from '@/components/elements/Button';
 import PermissionTitleBox from '@/components/server/users/PermissionTitleBox';
 import asModal from '@/hoc/asModal';
 import PermissionRow from '@/components/server/users/PermissionRow';
 import ModalContext from '@/context/ModalContext';
+import { AdminButton } from '@/components/admin/AdminElements';
 
 type Props = {
     subuser?: Subuser;
@@ -38,12 +37,9 @@ const EditSubuserModal = ({ subuser }: Props) => {
 
     const isRootAdmin = useStoreState((state) => state.user.data!.rootAdmin);
     const permissions = useStoreState((state) => state.permissions.data);
-    // The currently logged in user's permissions. We're going to filter out any permissions
-    // that they should not need.
     const loggedInPermissions = ServerContext.useStoreState((state) => state.server.permissions);
     const [canEditUser] = usePermissions(subuser ? ['user.update'] : ['user.create']);
 
-    // The permissions that can be modified by this user.
     const editablePermissions = useDeepCompareMemo(() => {
         const cleaned = Object.keys(permissions).map((key) =>
             Object.keys(permissions[key].keys).map((pkey) => `${key}.${pkey}`)
@@ -103,29 +99,32 @@ const EditSubuserModal = ({ subuser }: Props) => {
             })}
         >
             <Form>
-                <div css={tw`flex justify-between`}>
-                    <h2 css={tw`text-2xl`} ref={ref}>
+                <div className={'flex items-center justify-between gap-4 pb-4 border-b border-white/10'}>
+                    <h2 className={'text-base font-semibold text-[#ededed]'} ref={ref}>
                         {subuser
                             ? `${canEditUser ? 'Modify' : 'View'} permissions for ${subuser.email}`
                             : 'Create new subuser'}
                     </h2>
-                    <div>
-                        <Button type={'submit'} css={tw`w-full sm:w-auto`}>
+                    <Can action={subuser ? 'user.update' : 'user.create'}>
+                        <AdminButton type={'submit'} variant={'primary'} size={'sm'}>
                             {subuser ? 'Save' : 'Invite User'}
-                        </Button>
-                    </div>
+                        </AdminButton>
+                    </Can>
                 </div>
-                <FlashMessageRender byKey={'user:edit'} css={tw`mt-4`} />
+
+                <FlashMessageRender byKey={'user:edit'} className={'mt-4'} />
+
                 {!isRootAdmin && loggedInPermissions[0] !== '*' && (
-                    <div css={tw`mt-4 pl-4 py-2 border-l-4 border-cyan-400`}>
-                        <p css={tw`text-sm text-neutral-300`}>
+                    <div className={'mt-4 pl-4 py-2 border-l-2 border-white/30 bg-white/[0.03] rounded-r-lg'}>
+                        <p className={'text-sm text-[#888888]'}>
                             Only permissions which your account is currently assigned may be selected when creating or
                             modifying other users.
                         </p>
                     </div>
                 )}
+
                 {!subuser && (
-                    <div css={tw`mt-6`}>
+                    <div className={'mt-5'}>
                         <Field
                             name={'email'}
                             label={'User Email'}
@@ -135,33 +134,39 @@ const EditSubuserModal = ({ subuser }: Props) => {
                         />
                     </div>
                 )}
-                <div css={tw`my-6`}>
+
+                <div className={'my-5 space-y-4'}>
                     {Object.keys(permissions)
                         .filter((key) => key !== 'websocket')
-                        .map((key, index) => (
+                        .map((key) => (
                             <PermissionTitleBox
                                 key={`permission_${key}`}
                                 title={key}
                                 isEditable={canEditUser}
                                 permissions={Object.keys(permissions[key].keys).map((pkey) => `${key}.${pkey}`)}
-                                css={index > 0 ? tw`mt-4` : undefined}
                             >
-                                <p css={tw`text-sm text-neutral-400 mb-4`}>{permissions[key].description}</p>
-                                {Object.keys(permissions[key].keys).map((pkey) => (
-                                    <PermissionRow
-                                        key={`permission_${key}.${pkey}`}
-                                        permission={`${key}.${pkey}`}
-                                        disabled={!canEditUser || editablePermissions.indexOf(`${key}.${pkey}`) < 0}
-                                    />
-                                ))}
+                                <p className={'text-sm text-[#888888] mb-3'}>{permissions[key].description}</p>
+                                <div className={'divide-y divide-white/[0.06]'}>
+                                    {Object.keys(permissions[key].keys).map((pkey) => (
+                                        <PermissionRow
+                                            key={`permission_${key}.${pkey}`}
+                                            permission={`${key}.${pkey}`}
+                                            disabled={!canEditUser || editablePermissions.indexOf(`${key}.${pkey}`) < 0}
+                                        />
+                                    ))}
+                                </div>
                             </PermissionTitleBox>
                         ))}
                 </div>
+
                 <Can action={subuser ? 'user.update' : 'user.create'}>
-                    <div css={tw`pb-6 flex justify-end`}>
-                        <Button type={'submit'} css={tw`w-full sm:w-auto`}>
+                    <div className={'pt-4 border-t border-white/10 flex justify-end gap-2'}>
+                        <AdminButton variant={'secondary'} size={'sm'} onClick={() => dismiss()}>
+                            Cancel
+                        </AdminButton>
+                        <AdminButton type={'submit'} variant={'primary'} size={'sm'}>
                             {subuser ? 'Save' : 'Invite User'}
-                        </Button>
+                        </AdminButton>
                     </div>
                 </Can>
             </Form>

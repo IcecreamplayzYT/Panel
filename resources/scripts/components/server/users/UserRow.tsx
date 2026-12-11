@@ -1,66 +1,76 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Subuser } from '@/state/server/subusers';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPencilAlt, faUnlockAlt, faUserLock } from '@fortawesome/free-solid-svg-icons';
 import RemoveSubuserButton from '@/components/server/users/RemoveSubuserButton';
 import EditSubuserModal from '@/components/server/users/EditSubuserModal';
 import Can from '@/components/elements/Can';
 import { useStoreState } from 'easy-peasy';
-import tw from 'twin.macro';
-import GreyRowBox from '@/components/elements/GreyRowBox';
+import { AdminButton } from '@/components/admin/AdminElements';
 
 interface Props {
     subuser: Subuser;
 }
 
 export default ({ subuser }: Props) => {
+    const { t } = useTranslation('ui');
     const uuid = useStoreState((state) => state.user!.data!.uuid);
     const [visible, setVisible] = useState(false);
 
+    const permissionCount = subuser.permissions.filter((permission) => permission !== 'websocket.connect').length;
+
     return (
-        <GreyRowBox css={tw`mb-2`}>
+        <div
+            className={
+                'px-5 py-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 hover:bg-[#111111] transition-colors'
+            }
+        >
             <EditSubuserModal subuser={subuser} visible={visible} onModalDismissed={() => setVisible(false)} />
-            <div css={tw`w-10 h-10 rounded-full bg-white border-2 border-neutral-800 overflow-hidden hidden md:block`}>
-                <img css={tw`w-full h-full`} src={`${subuser.image}?s=400`} />
+
+            <div className={'flex items-center gap-3.5 min-w-0 flex-1'}>
+                <div
+                    className={
+                        'w-9 h-9 rounded-full bg-white/[0.06] border border-white/10 overflow-hidden shrink-0 hidden sm:block'
+                    }
+                >
+                    <img className={'w-full h-full object-cover'} src={`${subuser.image}?s=400`} alt={subuser.email} />
+                </div>
+                <div className={'min-w-0'}>
+                    <p className={'text-sm font-medium text-[#ededed] text-start'}>
+                        <span dir={'ltr'} className={'inline-block max-w-full truncate'}>
+                            {subuser.email}
+                        </span>
+                    </p>
+                    <p className={'text-sm text-[#888888] tabular-nums mt-0.5 text-start'}>
+                        {permissionCount} {t('server.users.permissions', 'Permissions')}
+                    </p>
+                </div>
             </div>
-            <div css={tw`ml-4 flex-1 overflow-hidden`}>
-                <p css={tw`text-sm truncate`}>{subuser.email}</p>
-            </div>
-            <div css={tw`ml-4`}>
-                <p css={tw`font-medium text-center`}>
-                    &nbsp;
-                    <FontAwesomeIcon
-                        icon={subuser.twoFactorEnabled ? faUserLock : faUnlockAlt}
-                        fixedWidth
-                        css={!subuser.twoFactorEnabled ? tw`text-red-400` : undefined}
+
+            <div className={'flex items-center gap-6 shrink-0'}>
+                <div className={'flex items-center gap-2 text-sm'}>
+                    <span
+                        className={`w-2 h-2 rounded-full ${subuser.twoFactorEnabled ? 'bg-[#22c55e]' : 'bg-[#f5a623]'}`}
                     />
-                    &nbsp;
-                </p>
-                <p css={tw`text-2xs text-neutral-500 uppercase hidden md:block`}>2FA Enabled</p>
+                    <span className={subuser.twoFactorEnabled ? 'text-[#ededed]' : 'text-[#888888]'}>
+                        {subuser.twoFactorEnabled
+                            ? t('account.two_factor_enabled', '2FA Enabled')
+                            : t('account.two_factor_disabled', '2FA Disabled')}
+                    </span>
+                </div>
+
+                {subuser.uuid !== uuid && (
+                    <div className={'flex items-center gap-2'}>
+                        <Can action={'user.update'}>
+                            <AdminButton variant={'secondary'} size={'sm'} onClick={() => setVisible(true)}>
+                                {t('common.edit', 'Edit')}
+                            </AdminButton>
+                        </Can>
+                        <Can action={'user.delete'}>
+                            <RemoveSubuserButton subuser={subuser} />
+                        </Can>
+                    </div>
+                )}
             </div>
-            <div css={tw`ml-4 hidden md:block`}>
-                <p css={tw`font-medium text-center`}>
-                    {subuser.permissions.filter((permission) => permission !== 'websocket.connect').length}
-                </p>
-                <p css={tw`text-2xs text-neutral-500 uppercase`}>Permissions</p>
-            </div>
-            {subuser.uuid !== uuid && (
-                <>
-                    <Can action={'user.update'}>
-                        <button
-                            type={'button'}
-                            aria-label={'Edit subuser'}
-                            css={tw`block text-sm p-1 md:p-2 text-neutral-500 hover:text-neutral-100 transition-colors duration-150 mx-4`}
-                            onClick={() => setVisible(true)}
-                        >
-                            <FontAwesomeIcon icon={faPencilAlt} />
-                        </button>
-                    </Can>
-                    <Can action={'user.delete'}>
-                        <RemoveSubuserButton subuser={subuser} />
-                    </Can>
-                </>
-            )}
-        </GreyRowBox>
+        </div>
     );
 };

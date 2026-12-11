@@ -1,24 +1,24 @@
 import React, { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ServerContext } from '@/state/server';
 import { SocketEvent } from '@/components/server/events';
 import useWebsocketEvent from '@/plugins/useWebsocketEvent';
 import { Line } from 'react-chartjs-2';
 import { useChart, useChartTickLabel } from '@/components/server/console/chart';
-import { hexToRgba } from '@/lib/helpers';
 import { bytesToString } from '@/lib/formatters';
 import { CloudDownloadIcon, CloudUploadIcon } from '@heroicons/react/solid';
-import { theme } from 'twin.macro';
 import ChartBlock from '@/components/server/console/ChartBlock';
 import Tooltip from '@/components/elements/tooltip/Tooltip';
 
 export default () => {
+    const { t } = useTranslation('ui');
     const status = ServerContext.useStoreState((state) => state.status.value);
     const limits = ServerContext.useStoreState((state) => state.server.data!.limits);
     const previous = useRef<Record<'tx' | 'rx', number>>({ tx: -1, rx: -1 });
 
-    const cpu = useChartTickLabel('CPU', limits.cpu, '%', 2);
-    const memory = useChartTickLabel('Memory', limits.memory, 'MiB');
-    const network = useChart('Network', {
+    const cpu = useChartTickLabel(t('common.cpu', 'CPU'), limits.cpu, '%', 2);
+    const memory = useChartTickLabel(t('common.memory', 'Memory'), limits.memory, 'MiB');
+    const network = useChart(t('common.network', 'Network'), {
         sets: 2,
         options: {
             scales: {
@@ -34,9 +34,9 @@ export default () => {
         callback(opts, index) {
             return {
                 ...opts,
-                label: !index ? 'Network In' : 'Network Out',
-                borderColor: !index ? theme('colors.cyan.400') : theme('colors.yellow.400'),
-                backgroundColor: hexToRgba(!index ? theme('colors.cyan.700') : theme('colors.yellow.700'), 0.5),
+                label: !index ? t('common.inbound', 'Inbound') : t('common.outbound', 'Outbound'),
+                borderColor: !index ? '#ededed' : '#737373',
+                backgroundColor: !index ? 'rgba(237, 237, 237, 0.08)' : 'rgba(115, 115, 115, 0.06)',
             };
         },
     });
@@ -68,21 +68,27 @@ export default () => {
 
     return (
         <>
-            <ChartBlock title={'CPU Load'}>
+            <ChartBlock title={t('server.console.cpu_load', 'CPU Load')}>
                 <Line {...cpu.props} />
             </ChartBlock>
-            <ChartBlock title={'Memory'}>
+            <ChartBlock title={t('common.memory', 'Memory')}>
                 <Line {...memory.props} />
             </ChartBlock>
             <ChartBlock
-                title={'Network'}
+                title={t('server.console.network_traffic', 'Network')}
                 legend={
                     <>
-                        <Tooltip arrow content={'Inbound'}>
-                            <CloudDownloadIcon className={'mr-2 w-4 h-4 text-yellow-400'} />
+                        <Tooltip arrow content={t('common.inbound', 'Inbound')}>
+                            <span className={'inline-flex items-center gap-1 text-xs text-[#ededed]'}>
+                                <CloudDownloadIcon className={'w-3.5 h-3.5'} />
+                                {t('common.inbound', 'Inbound')}
+                            </span>
                         </Tooltip>
-                        <Tooltip arrow content={'Outbound'}>
-                            <CloudUploadIcon className={'w-4 h-4 text-cyan-400'} />
+                        <Tooltip arrow content={t('common.outbound', 'Outbound')}>
+                            <span className={'inline-flex items-center gap-1 text-xs text-[#888888]'}>
+                                <CloudUploadIcon className={'w-3.5 h-3.5'} />
+                                {t('common.outbound', 'Outbound')}
+                            </span>
                         </Tooltip>
                     </>
                 }

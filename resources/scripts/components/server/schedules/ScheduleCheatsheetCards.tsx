@@ -1,55 +1,53 @@
 import React from 'react';
-import tw from 'twin.macro';
 
-export default () => {
-    return (
-        <>
-            <div css={tw`md:w-1/2 h-full bg-neutral-600`}>
-                <div css={tw`flex flex-col`}>
-                    <h2 css={tw`py-4 px-6 font-bold`}>Examples</h2>
-                    <div css={tw`flex py-4 px-6 bg-neutral-500`}>
-                        <div css={tw`w-1/2`}>*/5 * * * *</div>
-                        <div css={tw`w-1/2`}>every 5 minutes</div>
+const EXAMPLES = [
+    ['*/5 * * * *', 'Every 5 minutes'],
+    ['0 */1 * * *', 'Every hour'],
+    ['0 8-12 * * *', 'Hour range (8am–12pm)'],
+    ['0 0 * * *', 'Once a day'],
+    ['0 0 * * MON', 'Every Monday'],
+];
+
+const SPECIALS = [
+    ['*', 'Any value'],
+    [',', 'Value list separator'],
+    ['-', 'Range of values'],
+    ['/', 'Step values'],
+];
+
+export default () => (
+    <div
+        className={
+            'grid grid-cols-1 md:grid-cols-2 border border-[#1f1f1f] rounded-lg overflow-hidden divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-[#1f1f1f] bg-[#0a0a0a]'
+        }
+    >
+        <div>
+            <div className={'px-4 py-2.5 border-b border-[#1f1f1f] text-sm font-medium text-[#ededed]'}>Examples</div>
+            <div className={'divide-y divide-[#1f1f1f] text-sm'}>
+                {EXAMPLES.map(([expr, desc]) => (
+                    <div key={expr} className={'px-4 py-2 flex items-center justify-between gap-3'}>
+                        <code className={'font-mono text-[#ededed]'} dir={'ltr'}>
+                            {expr}
+                        </code>
+                        <span className={'text-[#888888]'}>{desc}</span>
                     </div>
-                    <div css={tw`flex py-4 px-6`}>
-                        <div css={tw`w-1/2`}>0 */1 * * *</div>
-                        <div css={tw`w-1/2`}>every hour</div>
-                    </div>
-                    <div css={tw`flex py-4 px-6 bg-neutral-500`}>
-                        <div css={tw`w-1/2`}>0 8-12 * * *</div>
-                        <div css={tw`w-1/2`}>hour range</div>
-                    </div>
-                    <div css={tw`flex py-4 px-6`}>
-                        <div css={tw`w-1/2`}>0 0 * * *</div>
-                        <div css={tw`w-1/2`}>once a day</div>
-                    </div>
-                    <div css={tw`flex py-4 px-6 bg-neutral-500`}>
-                        <div css={tw`w-1/2`}>0 0 * * MON</div>
-                        <div css={tw`w-1/2`}>every Monday</div>
-                    </div>
-                </div>
+                ))}
             </div>
-            <div css={tw`md:w-1/2 h-full bg-neutral-600`}>
-                <h2 css={tw`py-4 px-6 font-bold`}>Special Characters</h2>
-                <div css={tw`flex flex-col`}>
-                    <div css={tw`flex py-4 px-6 bg-neutral-500`}>
-                        <div css={tw`w-1/2`}>*</div>
-                        <div css={tw`w-1/2`}>any value</div>
-                    </div>
-                    <div css={tw`flex py-4 px-6`}>
-                        <div css={tw`w-1/2`}>,</div>
-                        <div css={tw`w-1/2`}>value list separator</div>
-                    </div>
-                    <div css={tw`flex py-4 px-6 bg-neutral-500`}>
-                        <div css={tw`w-1/2`}>-</div>
-                        <div css={tw`w-1/2`}>range values</div>
-                    </div>
-                    <div css={tw`flex py-4 px-6`}>
-                        <div css={tw`w-1/2`}>/</div>
-                        <div css={tw`w-1/2`}>step values</div>
-                    </div>
-                </div>
+        </div>
+        <div>
+            <div className={'px-4 py-2.5 border-b border-[#1f1f1f] text-sm font-medium text-[#ededed]'}>
+                Special Characters
             </div>
-        </>
-    );
-};
+            <div className={'divide-y divide-[#1f1f1f] text-sm'}>
+                {SPECIALS.map(([char, desc]) => (
+                    <div key={char} className={'px-4 py-2 flex items-center justify-between gap-3'}>
+                        <code className={'font-mono text-[#ededed]'} dir={'ltr'}>
+                            {char}
+                        </code>
+                        <span className={'text-[#888888]'}>{desc}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    </div>
+);

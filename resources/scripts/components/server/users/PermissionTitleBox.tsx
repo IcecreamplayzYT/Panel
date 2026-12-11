@@ -1,7 +1,6 @@
 import React, { memo, useCallback } from 'react';
 import { useField } from 'formik';
-import TitledGreyBox from '@/components/elements/TitledGreyBox';
-import tw from 'twin.macro';
+import classNames from 'classnames';
 import Input from '@/components/elements/Input';
 import isEqual from 'react-fast-compare';
 
@@ -27,23 +26,19 @@ const PermissionTitleBox: React.FC<Props> = memo(({ isEditable, title, permissio
     );
 
     return (
-        <TitledGreyBox
-            title={
-                <div css={tw`flex items-center`}>
-                    <p css={tw`text-sm uppercase flex-1`}>{title}</p>
-                    {isEditable && (
-                        <Input
-                            type={'checkbox'}
-                            checked={permissions.every((p) => value.includes(p))}
-                            onChange={onCheckboxClicked}
-                        />
-                    )}
-                </div>
-            }
-            className={className}
-        >
-            {children}
-        </TitledGreyBox>
+        <div className={classNames('rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden', className)}>
+            <div className={'flex items-center justify-between px-4 py-3 border-b border-white/10 bg-white/[0.03]'}>
+                <p className={'text-sm font-medium text-[#ededed] capitalize'}>{title}</p>
+                {isEditable && (
+                    <Input
+                        type={'checkbox'}
+                        checked={permissions.every((p) => value.includes(p))}
+                        onChange={onCheckboxClicked}
+                    />
+                )}
+            </div>
+            <div className={'p-4'}>{children}</div>
+        </div>
     );
 }, isEqual);
 

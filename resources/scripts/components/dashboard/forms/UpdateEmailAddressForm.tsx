@@ -1,13 +1,11 @@
 import React from 'react';
 import { Actions, State, useStoreActions, useStoreState } from 'easy-peasy';
-import { Form, Formik, FormikHelpers } from 'formik';
+import { useTranslation } from 'react-i18next';
+import { Field, FieldProps, Form, Formik, FormikHelpers } from 'formik';
 import * as Yup from 'yup';
-import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
-import Field from '@/components/elements/Field';
 import { httpErrorToHuman } from '@/api/http';
 import { ApplicationStore } from '@/state';
-import tw from 'twin.macro';
-import { Button } from '@/components/elements/button/index';
+import { AdminButton, AdminField, AdminInput } from '@/components/admin/AdminElements';
 
 interface Values {
     email: string;
@@ -20,9 +18,9 @@ const schema = Yup.object().shape({
 });
 
 export default () => {
+    const { t } = useTranslation('ui');
     const user = useStoreState((state: State<ApplicationStore>) => state.user.data);
     const updateEmail = useStoreActions((state: Actions<ApplicationStore>) => state.user.updateUserEmail);
-
     const { clearFlashes, addFlash } = useStoreActions((actions: Actions<ApplicationStore>) => actions.flashes);
 
     const submit = (values: Values, { resetForm, setSubmitting }: FormikHelpers<Values>) => {
@@ -33,14 +31,14 @@ export default () => {
                 addFlash({
                     type: 'success',
                     key: 'account:email',
-                    message: 'Your primary email has been updated.',
+                    message: t('common.success'),
                 })
             )
             .catch((error) =>
                 addFlash({
                     type: 'error',
                     key: 'account:email',
-                    title: 'Error',
+                    title: t('common.error'),
                     message: httpErrorToHuman(error),
                 })
             )
@@ -53,23 +51,52 @@ export default () => {
     return (
         <Formik onSubmit={submit} validationSchema={schema} initialValues={{ email: user!.email, password: '' }}>
             {({ isSubmitting, isValid }) => (
-                <React.Fragment>
-                    <SpinnerOverlay size={'large'} visible={isSubmitting} />
-                    <Form css={tw`m-0`}>
-                        <Field id={'current_email'} type={'email'} name={'email'} label={'Email'} />
-                        <div css={tw`mt-6`}>
-                            <Field
-                                id={'confirm_password'}
-                                type={'password'}
-                                name={'password'}
-                                label={'Confirm Password'}
-                            />
-                        </div>
-                        <div css={tw`mt-6`}>
-                            <Button disabled={isSubmitting || !isValid}>Update Email</Button>
-                        </div>
-                    </Form>
-                </React.Fragment>
+                <Form className={'space-y-4'}>
+                    <Field name={'email'}>
+                        {({ field, meta }: FieldProps) => (
+                            <AdminField
+                                label={t('account.email_label')}
+                                htmlFor={'current_email'}
+                                error={meta.touched && meta.error ? meta.error : undefined}
+                            >
+                                <AdminInput
+                                    id={'current_email'}
+                                    type={'email'}
+                                    dir={'ltr'}
+                                    autoComplete={'email'}
+                                    spellCheck={false}
+                                    hasError={Boolean(meta.touched && meta.error)}
+                                    {...field}
+                                />
+                            </AdminField>
+                        )}
+                    </Field>
+
+                    <Field name={'password'}>
+                        {({ field, meta }: FieldProps) => (
+                            <AdminField
+                                label={t('account.current_password')}
+                                htmlFor={'confirm_password'}
+                                error={meta.touched && meta.error ? meta.error : undefined}
+                            >
+                                <AdminInput
+                                    id={'confirm_password'}
+                                    type={'password'}
+                                    dir={'ltr'}
+                                    autoComplete={'current-password'}
+                                    hasError={Boolean(meta.touched && meta.error)}
+                                    {...field}
+                                />
+                            </AdminField>
+                        )}
+                    </Field>
+
+                    <div className={'pt-2'}>
+                        <AdminButton type={'submit'} loading={isSubmitting} disabled={isSubmitting || !isValid}>
+                            {t('account.update_email')}
+                        </AdminButton>
+                    </div>
+                </Form>
             )}
         </Formik>
     );

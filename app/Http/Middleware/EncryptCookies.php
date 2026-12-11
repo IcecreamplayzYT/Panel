@@ -9,5 +9,7 @@ class EncryptCookies extends BaseEncrypter
     /**
      * The names of the cookies that should not be encrypted.
      */
-    protected $except = [];
+    protected $except = [
+        'nd_locale',
+    ];
 }

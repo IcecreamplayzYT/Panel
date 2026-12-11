@@ -1,96 +1,134 @@
 import React, { useEffect, useState } from 'react';
-import ContentBox from '@/components/elements/ContentBox';
+import { useTranslation } from 'react-i18next';
 import CreateApiKeyForm from '@/components/dashboard/forms/CreateApiKeyForm';
 import getApiKeys, { ApiKey } from '@/api/account/getApiKeys';
-import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faKey, faTrashAlt } from '@fortawesome/free-solid-svg-icons';
 import deleteApiKey from '@/api/account/deleteApiKey';
-import FlashMessageRender from '@/components/FlashMessageRender';
 import { format } from 'date-fns';
-import PageContentBlock from '@/components/elements/PageContentBlock';
-import tw from 'twin.macro';
-import GreyRowBox from '@/components/elements/GreyRowBox';
-import { Dialog } from '@/components/elements/dialog';
 import { useFlashKey } from '@/plugins/useFlash';
-import Code from '@/components/elements/Code';
+import {
+    AdminButton,
+    AdminConfirmModal,
+    AdminPageHeader,
+    AdminPanel,
+    useDocumentTitle,
+} from '@/components/admin/AdminElements';
+import DashboardFlash from '@/components/dashboard/DashboardFlash';
+import { KeyIcon, TrashIcon } from '@heroicons/react/outline';
+import Spinner from '@/components/elements/Spinner';
 
 export default () => {
+    const { t } = useTranslation('ui');
+    useDocumentTitle(t('account.api_title'));
+
     const [deleteIdentifier, setDeleteIdentifier] = useState('');
+    const [deleting, setDeleting] = useState(false);
     const [keys, setKeys] = useState<ApiKey[]>([]);
     const [loading, setLoading] = useState(true);
     const { clearAndAddHttpError } = useFlashKey('account');
 
     useEffect(() => {
         getApiKeys()
-            .then((keys) => setKeys(keys))
-            .then(() => setLoading(false))
-            .catch((error) => clearAndAddHttpError(error));
+            .then((result) => setKeys(result))
+            .catch((error) => clearAndAddHttpError(error))
+            .finally(() => setLoading(false));
     }, []);
 
     const doDeletion = (identifier: string) => {
-        setLoading(true);
-
+        setDeleting(true);
         clearAndAddHttpError();
         deleteApiKey(identifier)
-            .then(() => setKeys((s) => [...(s || []).filter((key) => key.identifier !== identifier)]))
+            .then(() => setKeys((s) => s.filter((key) => key.identifier !== identifier)))
             .catch((error) => clearAndAddHttpError(error))
-            .then(() => {
-                setLoading(false);
+            .finally(() => {
+                setDeleting(false);
                 setDeleteIdentifier('');
             });
     };
 
     return (
-        <PageContentBlock title={'Account API'}>
-            <FlashMessageRender byKey={'account'} />
-            <div css={tw`md:flex flex-nowrap my-10`}>
-                <ContentBox title={'Create API Key'} css={tw`flex-none w-full md:w-1/2`}>
-                    <CreateApiKeyForm onKeyCreated={(key) => setKeys((s) => [...s!, key])} />
-                </ContentBox>
-                <ContentBox title={'API Keys'} css={tw`flex-1 overflow-hidden mt-8 md:mt-0 md:ml-8`}>
-                    <SpinnerOverlay visible={loading} />
-                    <Dialog.Confirm
-                        title={'Delete API Key'}
-                        confirm={'Delete Key'}
-                        open={!!deleteIdentifier}
-                        onClose={() => setDeleteIdentifier('')}
-                        onConfirmed={() => doDeletion(deleteIdentifier)}
-                    >
-                        All requests using the <Code>{deleteIdentifier}</Code> key will be invalidated.
-                    </Dialog.Confirm>
-                    {keys.length === 0 ? (
-                        <p css={tw`text-center text-sm`}>
-                            {loading ? 'Loading...' : 'No API keys exist for this account.'}
-                        </p>
+        <div className={'max-w-[1280px] mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6'}>
+            <AdminPageHeader
+                title={t('account.api_title')}
+                description={t('account.api_subtitle')}
+                breadcrumbs={[
+                    { label: t('nav.client'), to: '/' },
+                    { label: t('nav.account'), to: '/account' },
+                    { label: t('account.api_title') },
+                ]}
+            />
+
+            <DashboardFlash byKey={'account'} />
+
+            <AdminConfirmModal
+                open={!!deleteIdentifier}
+                title={t('account.revoke_key')}
+                description={`${t('common.confirm_action')} (${deleteIdentifier})`}
+                confirmLabel={t('account.revoke_key')}
+                loading={deleting}
+                onClose={() => !deleting && setDeleteIdentifier('')}
+                onConfirm={() => doDeletion(deleteIdentifier)}
+            />
+
+            <div className={'grid grid-cols-1 lg:grid-cols-5 gap-6 items-start'}>
+                <AdminPanel title={t('account.create_api_key')} className={'lg:col-span-2'}>
+                    <CreateApiKeyForm onKeyCreated={(key) => setKeys((s) => [...s, key])} />
+                </AdminPanel>
+
+                <AdminPanel title={t('account.api_title')} className={'lg:col-span-3'} noPadding>
+                    {loading ? (
+                        <div className={'py-10'}>
+                            <Spinner centered />
+                        </div>
+                    ) : keys.length === 0 ? (
+                        <div className={'py-10 px-5 text-center text-sm text-[#888888]'}>{t('common.no_results')}</div>
                     ) : (
-                        keys.map((key, index) => (
-                            <GreyRowBox
-                                key={key.identifier}
-                                css={[tw`bg-neutral-600 flex items-center`, index > 0 && tw`mt-2`]}
-                            >
-                                <FontAwesomeIcon icon={faKey} css={tw`text-neutral-300`} />
-                                <div css={tw`ml-4 flex-1 overflow-hidden`}>
-                                    <p css={tw`text-sm break-words`}>{key.description}</p>
-                                    <p css={tw`text-2xs text-neutral-300 uppercase`}>
-                                        Last used:&nbsp;
-                                        {key.lastUsedAt ? format(key.lastUsedAt, 'MMM do, yyyy HH:mm') : 'Never'}
-                                    </p>
+                        <div className={'divide-y divide-[#1f1f1f]'}>
+                            {keys.map((key) => (
+                                <div
+                                    key={key.identifier}
+                                    className={
+                                        'px-5 py-4 flex items-center justify-between gap-4 hover:bg-[#111111]/60 transition-colors'
+                                    }
+                                >
+                                    <div className={'flex items-center gap-3.5 min-w-0 text-start'}>
+                                        <KeyIcon className={'w-4 h-4 text-[#888888] shrink-0'} />
+                                        <div className={'min-w-0'}>
+                                            <div className={'text-sm font-medium text-[#ededed] truncate'}>
+                                                {key.description}
+                                            </div>
+                                            <div className={'mt-0.5 text-xs text-[#888888] tabular-nums'}>
+                                                {key.lastUsedAt
+                                                    ? format(key.lastUsedAt, 'MMM do, yyyy HH:mm')
+                                                    : t('common.none')}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className={'flex items-center gap-3 shrink-0'}>
+                                        <code
+                                            dir={'ltr'}
+                                            className={
+                                                'hidden sm:inline-block font-mono text-xs text-[#a1a1aa] bg-white/[0.05] border border-white/10 rounded-md px-2.5 py-1 tabular-nums'
+                                            }
+                                        >
+                                            {key.identifier}
+                                        </code>
+                                        <AdminButton
+                                            variant={'danger'}
+                                            size={'sm'}
+                                            aria-label={`${t('common.delete')} ${key.description}`}
+                                            onClick={() => setDeleteIdentifier(key.identifier)}
+                                        >
+                                            <TrashIcon className={'w-4 h-4'} />
+                                            <span className={'hidden sm:inline'}>{t('common.delete')}</span>
+                                        </AdminButton>
+                                    </div>
                                 </div>
-                                <p css={tw`text-sm ml-4 hidden md:block`}>
-                                    <code css={tw`font-mono py-1 px-2 bg-neutral-900 rounded`}>{key.identifier}</code>
-                                </p>
-                                <button css={tw`ml-4 p-2 text-sm`} onClick={() => setDeleteIdentifier(key.identifier)}>
-                                    <FontAwesomeIcon
-                                        icon={faTrashAlt}
-                                        css={tw`text-neutral-400 hover:text-red-400 transition-colors duration-150`}
-                                    />
-                                </button>
-                            </GreyRowBox>
-                        ))
+                            ))}
+                        </div>
                     )}
-                </ContentBox>
+                </AdminPanel>
             </div>
-        </PageContentBlock>
+        </div>
     );
 };

@@ -22,35 +22,32 @@ export interface ModalProps extends RequiredModalProps {
 
 export const ModalMask = styled.div`
     ${tw`fixed z-50 overflow-auto flex w-full inset-0`};
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(8px);
 `;
 
 const ModalContainer = styled.div<{ alignTop?: boolean }>`
     max-width: 95%;
-    max-height: calc(100vh - 8rem);
-    ${breakpoint('md')`max-width: 75%`};
-    ${breakpoint('lg')`max-width: 50%`};
+    max-height: calc(100vh - 6rem);
+    ${breakpoint('md')`max-width: 36rem`};
+    ${breakpoint('lg')`max-width: 40rem`};
 
     ${tw`relative flex flex-col w-full m-auto`};
     ${(props) =>
         props.alignTop &&
         css`
-            margin-top: 20%;
-            ${breakpoint('md')`margin-top: 10%`};
+            margin-top: 12%;
+            ${breakpoint('md')`margin-top: 8%`};
         `};
 
     margin-bottom: auto;
 
     & > .close-icon {
-        ${tw`absolute right-0 p-2 text-white cursor-pointer opacity-50 transition-all duration-150 ease-linear hover:opacity-100`};
+        ${tw`absolute right-0 p-2 text-white/60 cursor-pointer transition-colors duration-150 ease-linear hover:text-white`};
         top: -2.5rem;
 
-        &:hover {
-            ${tw`transform rotate-90`}
-        }
-
         & > svg {
-            ${tw`w-6 h-6`};
+            ${tw`w-5 h-5`};
         }
     }
 `;
@@ -122,15 +119,16 @@ const Modal: React.FC<ModalProps> = ({
                     {showSpinnerOverlay && (
                         <Fade timeout={150} appear in>
                             <div
-                                css={tw`absolute w-full h-full rounded flex items-center justify-center`}
-                                style={{ background: 'hsla(211, 10%, 53%, 0.35)', zIndex: 9999 }}
+                                css={tw`absolute w-full h-full rounded-xl flex items-center justify-center`}
+                                style={{ background: 'rgba(0, 0, 0, 0.5)', zIndex: 9999 }}
                             >
                                 <Spinner />
                             </div>
                         </Fade>
                     )}
                     <div
-                        css={tw`bg-neutral-800 p-3 sm:p-4 md:p-6 rounded shadow-md overflow-y-scroll transition-all duration-150`}
+                        css={tw`rounded-xl border border-white/10 p-6 shadow-2xl overflow-y-auto transition-all duration-150`}
+                        style={{ backgroundColor: 'rgba(18, 18, 21, 0.92)', backdropFilter: 'blur(24px)' }}
                     >
                         {children}
                     </div>
